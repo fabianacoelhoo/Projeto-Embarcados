@@ -27,6 +27,7 @@ Crianças com dificuldade de locomoção ou de percepção do ambiente, idosos e
 | [`docs/`](docs/) | Arquitetura, contrato MQTT ([`docs/protocol.md`](docs/protocol.md)), protótipo do front-end, fotos dos componentes e relatórios |
 | [`scripts/`](scripts/) | `check-all.mjs` (todas as verificações de uma vez) e `check-repo.mjs` (higiene do repositório) |
 | [`.github/`](.github/) | Pipeline de CI (GitHub Actions), modelo de PR e de issues |
+| [`deploy/aws/`](deploy/aws/) | Deploy na nuvem: Docker Compose (painel + Caddy com HTTPS), scripts da EC2 e do Learner Lab |
 
 ## Requisitos
 
@@ -160,6 +161,17 @@ A telemetria bruta é apagada depois de `RETENTION_DAYS` (padrão 30); ocorrênc
 
 O servidor manda e-mail para `ALERT_EMAIL_TO` quando há **queda confirmada**, **batida forte confirmada**, **pedido de ajuda (SOS)** ou **saída de zona segura** (nunca para alerta descartado no "Estou bem" nem para quase colisão). Assunto `[EchoMap ALERTA] Queda detectada — <horário>`, horário de Recife e link do Google Maps. Cada tipo de alerta por dispositivo espera 180 s antes de repetir; o envio é numa fila com 2 novas tentativas e tudo fica registrado em `alert_notifications`. Provedores: `smtp` (Gmail, Outlook...), `ses` (Amazon SES por SMTP) e `mock` (só registra, para testes). Em **Dispositivo → Alertas por e-mail** dá para ver o estado e enviar um e-mail de teste. Configuração em [`applications/dashboard/README.md`](applications/dashboard/README.md#alertas-por-e-mail).
 
+## Nuvem (AWS EC2, IPv4 + IPv6) com failover local
+
+O painel também roda numa EC2 do AWS Academy Learner Lab (Ubuntu 24.04, `t3.small`, Docker), atrás de um Caddy com HTTPS automático. Ele atende em **IPv4 e IPv6** (VPC e subnet dual-stack, `HOST=::`, um nome sslip.io para cada família) e pode ser aberto pelo 4G de qualquer celular, com login.
+
+A arquitetura é **local primeiro**. O notebook com a placa (cabo USB ou Wi-Fi) continua sendo o sistema principal. Com `CLOUD_MQTT_URL` no `.env`, uma ponte (`server/services/cloudBridge.js`) espelha leituras, ocorrências e áreas críticas para a EC2 por `wss://<host>/mqtt` (porta 443, passa por Wi-Fi de evento). Se a internet cair ou o Lab pausar, o painel local não muda nada: as ocorrências esperam numa fila e sobem com o horário original quando a conexão volta. A placa também pode ir direto para a EC2 (MQTT 1883 com usuário e senha). As áreas críticas podem ser copiadas para um bucket S3 em GeoJSON, com o perfil da instância, sem chaves no código.
+
+- `GET /api/health`: modo (`local`/`cloud`), uptime, MQTT, pilha IPv4/IPv6, áreas críticas e estado da ponte (sem login)
+- No ar em `us-east-1`: <https://184-73-165-165.sslip.io> (IPv4, Elastic IP) e <https://2600-1f18-5800-5c00-2262-31a8-19f8-ffc9.sslip.io> (IPv6), com certificados do Let's Encrypt
+- Evidências testadas na nuvem: `curl -4` 200, IPv6 validado de fora pelo Let's Encrypt, `401` sem login, ponte com 18 ocorrências idênticas nos dois lados, failover (painel local em 1 a 2 ms com a nuvem fora do ar), reboot com volta automática e backup no S3
+- Instalação, checklist de 5 minutos da Mostra, custos e como parar a EC2: [`docs/aws-deploy.md`](docs/aws-deploy.md)
+
 ## Qualidade e CI
 
 O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em todo push e pull request para `main` e `feat/**`, com 4 jobs: testes de host do firmware (g++ com `-Wall -Wextra -Werror`), build PlatformIO (RAM/Flash no resumo do job), testes do dashboard (`npm test`) e higiene do repositório (nenhum segredo versionado, imagens dos READMEs existentes). Localmente, `npm run check:all` faz o mesmo (o build PlatformIO só se o `pio` estiver instalado).
@@ -190,6 +202,7 @@ O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda em todo p
 | Áreas críticas (geohash + `risk_score`) e exportação GeoJSON/CSV no Mapa | implementado, 10 testes |
 | Alertas por e-mail (SMTP, Amazon SES ou mock), com cooldown, fila e histórico | implementado, 8 testes + envio SMTP real conferido |
 | CI no GitHub Actions (4 jobs) e `npm run check:all` | implementado |
+| Deploy na AWS (EC2 dual-stack + Caddy HTTPS), ponte local → nuvem com fila e cópia no S3 | no ar em `us-east-1` (IPv4 + IPv6, HTTPS do Let's Encrypt); ponte, failover, reboot e S3 testados na nuvem; 7 testes automáticos |
 | Quase colisão por tempo até o impacto (TTC): só aproximação rápida ou < 25 cm viram ocorrência; muro ao lado só gera aviso local | implementado (firmware 1.5), 13 cenários no PC |
 | Pré-alerta "Estou bem": queda/batida esperam 5 s; 1 clique cancela e o painel registra como descartado | implementado (firmware 1.5), 14 verificações no PC |
 | Diagrama de ligações (ESP32 38 pinos) e arquitetura gerados por script a partir do código | atualizados para o firmware 1.9 |
