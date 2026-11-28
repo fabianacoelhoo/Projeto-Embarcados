@@ -55,7 +55,7 @@ Copie `.env.example` para `.env` (fica fora do Git). Tudo é opcional.
 
 ### Alertas por e-mail
 
-Disparam para queda confirmada (`FALL` depois dos 5 s do "Estou bem"), `SOS`/`IMPACT` e `GEOFENCE_EXIT`; nunca para alerta descartado nem para quase colisão. Um e-mail por dispositivo e tipo a cada `EMAIL_COOLDOWN_S` (180 s), em fila assíncrona com novas tentativas após 5 s e 30 s; cada envio, falha ou bloqueio fica em `alert_notifications`.
+Disparam para queda confirmada (`FALL` depois dos 5 s do "Estou bem"), batida forte confirmada (`IMPACT`), pedido de ajuda (`CRASH`/`SOS`) e `GEOFENCE_EXIT`; nunca para alerta descartado nem para quase colisão. Um e-mail por dispositivo e tipo a cada `EMAIL_COOLDOWN_S` (180 s), em fila assíncrona com novas tentativas após 5 s e 30 s; cada envio, falha ou bloqueio fica em `alert_notifications`.
 
 Gmail, por exemplo (precisa de verificação em duas etapas e uma senha de app em myaccount.google.com/apppasswords):
 
@@ -65,7 +65,7 @@ EMAIL_PROVIDER=smtp
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_USER=voce@gmail.com
-SMTP_PASS=abcdefghijklmnop
+SMTP_PASS=abcdefghijklmnop   # com ou sem os espaços que o Google mostra
 EMAIL_FROM=voce@gmail.com
 ALERT_EMAIL_TO=responsavel@exemplo.com
 ```

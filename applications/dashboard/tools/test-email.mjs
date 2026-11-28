@@ -36,19 +36,23 @@ await test('configuração pelo .env: provedor, destinatários, cooldown e SES p
   assert.equal(ses.secure, true);
   assert.equal(emailConfigFromEnv({}).enabled, false);
   assert.deepEqual(emailConfigFromEnv({ ALERT_EMAIL_TO: 'ok@x.com, nao-e-email' }).invalidTo, ['nao-e-email']);
+  assert.equal(emailConfigFromEnv({ SMTP_HOST: 'smtp.gmail.com', SMTP_PASS: 'abcd efgh ijkl mnop' }).pass, 'abcdefghijklmnop', 'senha de app do Google sem os espaços');
+  assert.equal(emailConfigFromEnv({ SMTP_HOST: 'smtp.exemplo.com', SMTP_PASS: 'com espaço' }).pass, 'com espaço', 'outros provedores: senha intacta');
 });
 
-await test('gatilhos: queda, SOS e saída de zona viram e-mail; "Estou bem", quase colisão e impacto não', async () => {
+await test('gatilhos: queda, batida, SOS e saída de zona viram e-mail; "Estou bem" e quase colisão não', async () => {
   const { n, sent, db } = setup();
   assert.equal(n.onEvent(ev('FALL', { data: { value: 3.5, tilt: 80 } })).queued, true);
   assert.equal(n.onEvent(ev('CRASH')).queued, true);
+  assert.equal(n.onEvent(ev('IMPACT', { data: { value: 12.78, unit: 'g' } })).queued, true);
   assert.equal(n.onEvent(ev('GEOFENCE_EXIT', { data: { zone: 'Casa', lat: -8.1, lon: -34.9 } })).queued, true);
-  for (const t of ['DISMISSED', 'NEAR_MISS', 'IMPACT', 'GEOFENCE_ENTER', 'LOW_BATTERY']) assert.equal(n.onEvent(ev(t)).queued, false, t);
+  for (const t of ['DISMISSED', 'NEAR_MISS', 'GEOFENCE_ENTER', 'LOW_BATTERY']) assert.equal(n.onEvent(ev(t)).queued, false, t);
   await n.idle();
-  assert.equal(sent.length, 3);
+  assert.equal(sent.length, 4);
+  assert.ok(sent.some((m) => m.subject.includes('Batida forte detectada')));
   assert.equal(sent[0].to, 'mae@exemplo.com, pai@exemplo.com');
   const hist = db.notifications(20);
-  assert.equal(hist.length, 6, 'uma linha por destinatário');
+  assert.equal(hist.length, 8, 'uma linha por destinatário');
   assert.ok(hist.every((h) => h.status === 'mock'));
 });
 

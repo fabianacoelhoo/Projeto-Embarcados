@@ -12,6 +12,7 @@ export const EMAIL_TRIGGERS = {
   FALL: { title: 'Queda detectada', severity: 'crítica' },
   CRASH: { title: 'Pedido de ajuda (botão SOS)', severity: 'crítica' },
   SOS: { title: 'Pedido de ajuda (botão SOS)', severity: 'crítica' },
+  IMPACT: { title: 'Batida forte detectada', severity: 'grave' },
   GEOFENCE_EXIT: { title: 'Saída da zona segura', severity: 'grave' },
 };
 export const TIME_ZONE = 'America/Recife';
@@ -39,7 +40,8 @@ export function emailConfigFromEnv(env = process.env) {
     port,
     secure: env.SMTP_SECURE ? /^(1|true)$/i.test(env.SMTP_SECURE) : port === 465,
     user: env.SMTP_USER || '',
-    pass: env.SMTP_PASS || '',
+    /* a senha de app do Google aparece em 4 grupos ("abcd efgh ijkl mnop"); os espaços não fazem parte dela */
+    pass: /gmail\.com$|googlemail\.com$/i.test(env.SMTP_HOST || '') ? String(env.SMTP_PASS || '').replace(/\s+/g, '') : env.SMTP_PASS || '',
     from: env.EMAIL_FROM || env.SMTP_USER || '',
     to: to.filter(isEmail),
     invalidTo: to.filter((s) => !isEmail(s)),

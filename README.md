@@ -158,7 +158,7 @@ A telemetria bruta é apagada depois de `RETENTION_DAYS` (padrão 30); ocorrênc
 
 ## Alertas por e-mail
 
-O servidor manda e-mail para `ALERT_EMAIL_TO` quando há **queda confirmada**, **SOS/impacto** ou **saída de zona segura** (nunca para alerta descartado no "Estou bem" nem para quase colisão). Assunto `[EchoMap ALERTA] Queda detectada — <horário>`, horário de Recife e link do Google Maps. Cada tipo de alerta por dispositivo espera 180 s antes de repetir; o envio é numa fila com 2 novas tentativas e tudo fica registrado em `alert_notifications`. Provedores: `smtp` (Gmail, Outlook...), `ses` (Amazon SES por SMTP) e `mock` (só registra, para testes). Em **Dispositivo → Alertas por e-mail** dá para ver o estado e enviar um e-mail de teste. Configuração em [`applications/dashboard/README.md`](applications/dashboard/README.md#alertas-por-e-mail).
+O servidor manda e-mail para `ALERT_EMAIL_TO` quando há **queda confirmada**, **batida forte confirmada**, **pedido de ajuda (SOS)** ou **saída de zona segura** (nunca para alerta descartado no "Estou bem" nem para quase colisão). Assunto `[EchoMap ALERTA] Queda detectada — <horário>`, horário de Recife e link do Google Maps. Cada tipo de alerta por dispositivo espera 180 s antes de repetir; o envio é numa fila com 2 novas tentativas e tudo fica registrado em `alert_notifications`. Provedores: `smtp` (Gmail, Outlook...), `ses` (Amazon SES por SMTP) e `mock` (só registra, para testes). Em **Dispositivo → Alertas por e-mail** dá para ver o estado e enviar um e-mail de teste. Configuração em [`applications/dashboard/README.md`](applications/dashboard/README.md#alertas-por-e-mail).
 
 ## Qualidade e CI
 
