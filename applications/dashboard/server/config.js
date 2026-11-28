@@ -47,6 +47,13 @@ function load() {
 
   /* variaveis de ambiente tem prioridade (uteis para testar sem editar o arquivo) */
   if (process.env.PORT) cfg.httpPort = Number(process.env.PORT);
+  /* HOST=:: escuta IPv4 e IPv6 juntos (dual-stack); sem HOST o Node já faz isso quando a máquina tem IPv6 */
+  if (process.env.HOST) cfg.host = process.env.HOST;
+  /* local (notebook) ou cloud (EC2 atrás do Caddy) */
+  cfg.mode = process.env.ECHOMAP_MODE === 'cloud' ? 'cloud' : 'local';
+  if (process.env.DISCOVERY === '0') cfg.discovery.enabled = false;
+  if (process.env.MQTT_WS === '0') cfg.mqtt.websocket = false;
+  if (process.env.TRUST_PROXY === '1') cfg.auth.secureCookie = true;
   if (process.env.MQTT_PORT) cfg.mqtt.port = Number(process.env.MQTT_PORT);
   if (process.env.MQTT_URL) { cfg.mqtt.externalUrl = process.env.MQTT_URL; cfg.mqtt.embeddedBroker = false; }
   if (process.env.SERIAL_PORT) cfg.serial.path = process.env.SERIAL_PORT;

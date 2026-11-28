@@ -10,7 +10,12 @@ applications/dashboard/data/
 .env.*
 !.env.example
 *.pem
+*.ppk
 *.key
+aws-creds*
+credentials
+.aws/
+deploy/aws/data/
 *.db
 *.db-wal
 *.db-shm

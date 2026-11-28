@@ -1,0 +1,26 @@
+# Proxy reverso com HTTPS automático (Let's Encrypt) para o EchoMap.
+# ECHOMAP_HOSTS: um ou mais nomes separados por vírgula, por exemplo
+#   54-210-10-20.sslip.io, 2600-1f18-abcd--10.sslip.io, echomap.duckdns.org
+# (sslip.io resolve o próprio IP escrito no nome: um nome para o IPv4 e outro para o IPv6).
+{
+	email {$ACME_EMAIL}
+}
+
+{$ECHOMAP_HOSTS} {
+	encode zstd gzip
+	# painel, API, /ws (painel em tempo real) e /mqtt (MQTT por WebSocket): o Caddy repassa o
+	# WebSocket sozinho e manda o IP real do visitante em X-Forwarded-For (TRUST_PROXY=1 no painel)
+	reverse_proxy 127.0.0.1:3000 {
+		flush_interval -1
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+	log {
+		output stdout
+		format console
+	}
+}

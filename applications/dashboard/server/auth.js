@@ -15,6 +15,18 @@ import path from 'node:path';
 const LOCAL = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 export const isLocalAddr = (addr) => LOCAL.has(addr);
 
+/* Atrás de um proxy reverso (Caddy na nuvem, TRUST_PROXY=1), toda conexão chega de 127.0.0.1: o
+   endereço real é o primeiro do X-Forwarded-For (o Caddy descarta o que o cliente mandou). Sem isso,
+   qualquer visitante pareceria "o próprio computador" e entraria sem senha. */
+export function clientAddr(req) {
+  const sock = req.socket?.remoteAddress ?? '';
+  if (process.env.TRUST_PROXY === '1' && isLocalAddr(sock)) {
+    const fwd = String(req.headers?.['x-forwarded-for'] ?? '').split(',')[0].trim();
+    if (fwd) return fwd;
+  }
+  return sock;
+}
+
 const COOKIE = 'echomap_sess';
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'; /* sem 0/o, 1/l/i: fácil de digitar no celular */
 
@@ -79,18 +91,18 @@ export function createAuth({ dataDir, password = null, user = null, secret = nul
     source: generated
       ? `(gerada e guardada em ${path.relative(process.cwd(), file) || file}; defina DASHBOARD_PASS no .env para escolher outra)`
       : '(definida em DASHBOARD_PASS no .env ou em "auth.password" no config.json)',
-    isLocal: (req) => isLocalAddr(req.socket.remoteAddress),
+    isLocal: (req) => isLocalAddr(clientAddr(req)),
     /* está logado (cookie válido)? */
     loggedIn: (req) => validToken(tokenOf(req)),
     /* pode ver o painel e usar a API? (HTTP e WebSocket) */
     allowed(req) {
       if (!enabled) return true;
-      if (trustLocalhost && isLocalAddr(req.socket.remoteAddress)) return true;
+      if (trustLocalhost && isLocalAddr(clientAddr(req))) return true;
       return validToken(tokenOf(req));
     },
     /* POST /api/login: devolve { ok, cookie } ou { error, status } */
     login(req, givenPass, givenUser) {
-      const ip = req.socket.remoteAddress;
+      const ip = clientAddr(req);
       const wait = blockedFor(ip);
       if (wait) return { status: 429, error: `Muitas tentativas. Espere ${wait} s e tente de novo.` };
       const userOk = !wantUser || same(String(givenUser ?? '').trim(), wantUser);

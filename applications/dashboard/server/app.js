@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import express from 'express';
 import { ROOT } from './config.js';
-import { isLocalAddr } from './auth.js';
+import { clientAddr, isLocalAddr } from './auth.js';
 import { registerDeviceRoutes } from './routes/devices.js';
 import { registerConnectionRoutes } from './routes/connection.js';
 import { registerPlaceRoutes } from './routes/places.js';
@@ -18,7 +18,7 @@ export const localIps = () => Object.values(os.networkInterfaces()).flat()
 export function createApp(ctx) {
   const { config, auth, zones, db, usb } = ctx;
   /* pedidos vindos do próprio computador (o navegador do PC) */
-  ctx.isLocal = (req) => isLocalAddr(req.socket.remoteAddress);
+  ctx.isLocal = (req) => isLocalAddr(clientAddr(req));
   ctx.broadcast ??= () => {};
 
   ctx.publicConfig = (req) => ({
@@ -50,7 +50,7 @@ export function createApp(ctx) {
   app.use(express.json({ limit: '32kb' }));
 
   /* quem não está no próprio computador precisa entrar com a senha (cookie de sessão) */
-  const OPEN_PATHS = new Set(['/login.html', '/tokens.css', '/api/login', '/api/login-info', '/favicon.ico']);
+  const OPEN_PATHS = new Set(['/login.html', '/tokens.css', '/api/login', '/api/login-info', '/api/health', '/favicon.ico']);
   app.use((req, res, next) => {
     if (auth.allowed(req) || OPEN_PATHS.has(req.path) || req.path.startsWith('/vendor/fonts/')) return next();
     if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'Entre com a senha do painel.', login: true });
@@ -63,6 +63,11 @@ export function createApp(ctx) {
     res.json({ ok: true });
   });
   app.get('/api/login-info', (req, res) => res.json({ userRequired: Boolean(auth.user) }));
+  /* saúde do serviço (sem login, sem dados pessoais): healthcheck do Docker, checklist da Mostra e curl -4/-6 */
+  app.get('/api/health', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(ctx.health ? ctx.health() : { status: 'ok' });
+  });
   app.post('/api/logout', (req, res) => { res.setHeader('Set-Cookie', auth.logoutCookie()); res.json({ ok: true }); });
 
   app.use(express.static(path.join(ROOT, 'public')));

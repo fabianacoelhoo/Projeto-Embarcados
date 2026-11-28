@@ -73,3 +73,14 @@ A placa manda no canal `events`; o servidor guarda no SQLite com uma gravidade e
 | `DEVICE_ONLINE` | servidor | info | voltou a falar |
 
 Gravidades: `info` < `warning` < `serious` < `critical`.
+
+## Ponte local → nuvem (servidor ↔ servidor)
+
+Com `CLOUD_MQTT_URL` no `.env` do notebook, o servidor local se conecta ao broker do servidor da nuvem (EC2) como cliente `echomap-ponte-<8 hex>`, por `wss://<host>/mqtt` (porta 443, com TLS do Caddy) ou `mqtt://<host>:1883`, com o mesmo usuário e senha MQTT da nuvem.
+
+- Cada mensagem que o servidor local aceitou (de qualquer canal acima, venha do Wi-Fi ou do cabo USB) é republicada no mesmo tópico `echomap/<id>/<canal>`, com o campo extra `_ts` (milissegundos, horário em que o notebook recebeu). A nuvem usa `_ts` como horário da leitura ou ocorrência e não o grava. Ocorrências vão com QoS 1; leituras com QoS 0.
+- Sem conexão, as ocorrências esperam numa fila (até 2000) e as leituras com mais de 30 s são descartadas.
+- `echomap/_bridge/hotspots`: `{"ts":…, "hotspots":[…]}`, a lista de `GET /api/hotspots`, a cada conexão e a cada 5 min. A nuvem só aceita esse tópico de um cliente `echomap-ponte-*` e fica, em cada célula, com a versão de maior `eventCount`.
+- A ponte assina `echomap/+/cmd` na nuvem e repassa à placa só `locate`, `haptic` e `diag` (com `CLOUD_BRIDGE_COMMANDS=1`, padrão). `ping`, `wifi` e `server` nunca passam.
+
+A placa também pode ir direto para a nuvem: `servidor <IPv4 da EC2>` pela Serial (ou `{"cmd":"server","host":"<IPv4>"}`) e, no `secrets.h`, o `MQTT_USER`/`MQTT_PASS` do `deploy/aws/.env`.

@@ -1158,7 +1158,9 @@ views.mapa = {
           <div class="actions col">
             <a class="btn" id="hsGeo" href="/api/hotspots/export?format=geojson" download>${ic('pin')}Exportar Barreiras (GeoJSON)</a>
             <a class="btn" id="hsCsv" href="/api/hotspots/export?format=csv" download>Exportar Barreiras (CSV)</a>
+            <button class="btn" type="button" id="hsS3" hidden>${ic('check')}Salvar cópia na nuvem (S3)</button>
           </div>
+          <p class="explain" id="hsS3Info" hidden></p>
           <p class="explain">Trechos de rua (~20 m) onde quase colisões e batidas se repetem. O risco sobe com a frequência, com aproximações rápidas e com obstáculos muito perto, e cai com o tempo. O período segue o do mapa de calor.</p>
         </section>
         <details class="float" open>
@@ -1279,6 +1281,25 @@ views.mapa = {
     };
     $('#hsOn').addEventListener('change', () => this.loadHot());
     this.loadHot();
+    /* cópia no S3: o botão só aparece no servidor da nuvem com S3_BACKUP_BUCKET */
+    const s3Info = (st) => {
+      if (!$('#hsS3Info')) return;
+      $('#hsS3Info').hidden = !st?.configured;
+      $('#hsS3Info').textContent = st?.last ? `Última cópia: ${fmtAgo(st.last.ts)} em ${st.last.url}` : st?.lastError ? `Última tentativa falhou: ${st.lastError}` : 'Nenhuma cópia salva ainda.';
+    };
+    fetch('/api/hotspots/backup').then((r) => (r.ok ? r.json() : null)).then((st) => {
+      if (!$('#hsS3') || !st?.configured) return;
+      $('#hsS3').hidden = false;
+      s3Info(st);
+    }).catch(() => {});
+    $('#hsS3').addEventListener('click', async () => {
+      $('#hsS3').disabled = true;
+      const res = await fetch('/api/hotspots/backup', { method: 'POST' }).catch(() => null);
+      const body = res ? await res.json().catch(() => ({})) : {};
+      toast(res?.ok ? `Cópia salva em ${body.url}.` : (body.error ?? 'Não foi possível salvar a cópia.'));
+      fetch('/api/hotspots/backup').then((r) => r.json()).then(s3Info).catch(() => {});
+      $('#hsS3').disabled = false;
+    });
 
     /* cadastrar o Wi-Fi atual como local conhecido */
     $('#wpForm').addEventListener('submit', async (ev) => {
@@ -1614,6 +1635,7 @@ views.dispositivo = {
     const notifOn = 'Notification' in window && Notification.permission === 'granted';
     setHTML($('#dvPanel'),
       row('Computador', esc(srv.host ?? '—'), srv.ips?.length ? `endereços ${srv.ips.map(esc).join(', ')}` : '') +
+      cloudRow(this.health, row) +
       (state.config.auth?.password ? row('Senha para outros aparelhos', `<code>${esc(state.config.auth.password)}</code>`, 'celular ou outro PC pedem essa senha; neste computador o painel abre direto') : '') +
       (srv.mqttPort ? row('Porta MQTT', String(srv.mqttPort), srv.discovery ? 'anunciada na rede para a descoberta automática' : 'descoberta automática desligada') : '') +
       (srv.serial ? row('Cabo USB', `<code>${esc(srv.serial)}</code>`) : '') +
@@ -1647,14 +1669,28 @@ views.dispositivo.loadHost = async function loadHost() {
   try {
     this.host = await (await fetch('/api/host-wifi')).json();
   } catch { this.host = null; }
+  try {
+    this.health = await (await fetch('/api/health')).json();
+  } catch { this.health = null; }
   if (view.name === 'dispositivo') this.refresh();
 };
 
 views.dispositivo.unmount = function unmount() { clearInterval(this.hostTimer); };
 
+/* servidor na nuvem (EC2) ou ponte do notebook para a nuvem */
+function cloudRow(h, row) {
+  if (!h) return '';
+  const stack = h.ipStack?.dualStack ? (h.ipStack.ipv6Global ? 'IPv4 + IPv6' : 'IPv4 (sem IPv6 público nesta máquina)') : 'IPv4';
+  if (h.mode === 'cloud') return row('Servidor', 'Nuvem (AWS EC2)', `${stack} · ${h.mqtt?.bridgeConnected ? 'recebendo a ponte do notebook' : 'ponte do notebook desconectada'}`);
+  const b = h.cloudBridge;
+  if (!b) return '';
+  return row('Ponte para a nuvem', b.connected ? '<span class="tone-good">Conectada</span>' : '<span class="tone-warning">Sem conexão</span>',
+    `${esc(b.url)}${b.queuedEvents ? ` · ${b.queuedEvents} ocorrências esperando a internet` : ''}${b.connected ? '' : ' · este painel segue normal'}`);
+}
+
 /* alertas por e-mail: modo (ativo / desativado / teste), destinatários e últimos envios */
 const EMAIL_STATUS = { sent: ['enviado', 'good'], mock: ['simulado', 'muted'], failed: ['falhou', 'critical'] };
-const EMAIL_TYPE = { FALL: 'Queda', CRASH: 'SOS', SOS: 'SOS', GEOFENCE_EXIT: 'Saída de zona', TEST: 'Teste' };
+const EMAIL_TYPE = { FALL: 'Queda', IMPACT: 'Batida', CRASH: 'SOS', SOS: 'SOS', GEOFENCE_EXIT: 'Saída de zona', TEST: 'Teste' };
 views.dispositivo.loadEmail = async function loadEmail() {
   const res = await fetch('/api/email/status').catch(() => null);
   const st = res?.ok ? await res.json() : null;
@@ -1668,9 +1704,9 @@ views.dispositivo.loadEmail = async function loadEmail() {
         <span>${esc(EMAIL_TYPE[n.type] ?? n.type)} → ${esc(n.recipient)}</span><span class="s">${esc(fmtAgo(n.ts))}${n.error ? ` · ${esc(n.error)}` : ''}</span></li>`).join('')}</ul>`
     : '<p class="explain" style="margin:0">Nenhum e-mail enviado ainda.</p>';
   setHTML($('#emBody'), st.mode === 'disabled'
-    ? `<p class="explain" style="margin:0">Para receber queda, pedido de ajuda e saída de zona por e-mail, preencha <code>EMAIL_ENABLED=1</code>, o provedor e <code>ALERT_EMAIL_TO</code> no <code>.env</code> do painel e reinicie o servidor.</p>${recent}`
+    ? `<p class="explain" style="margin:0">Para receber queda, batida forte, pedido de ajuda e saída de zona por e-mail, preencha <code>EMAIL_ENABLED=1</code>, o provedor e <code>ALERT_EMAIL_TO</code> no <code>.env</code> do painel e reinicie o servidor.</p>${recent}`
     : `<dl class="rows"><dt>Destinatários</dt><dd>${st.recipients.map(esc).join(', ') || '—'}</dd>
-        <dt>Avisa</dt><dd>queda confirmada, pedido de ajuda e saída de zona segura<span class="hint">no máximo 1 e-mail por tipo a cada ${fmtNum(st.cooldownS / 60)} min; "Estou bem" e quase colisões não geram e-mail</span></dd></dl>
+        <dt>Avisa</dt><dd>queda e batida forte confirmadas, pedido de ajuda e saída de zona segura<span class="hint">no máximo 1 e-mail por tipo a cada ${fmtNum(st.cooldownS / 60)} min; "Estou bem" e quase colisões não geram e-mail</span></dd></dl>
       ${st.problems.length ? `<p class="warn" style="margin-top:12px">Falta configurar: ${st.problems.map(esc).join('; ')}.</p>` : ''}
       <h3 class="em-h">Últimos envios</h3>${recent}`);
 };

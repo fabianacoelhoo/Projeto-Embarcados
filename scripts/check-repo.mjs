@@ -18,7 +18,8 @@ const FORBIDDEN = [
   [/(^|\/)Claude outputs\//, 'saídas do assistente'],
   [/(^|\/)secrets\.h$/, 'credenciais do firmware (use secrets.example.h)'],
   [/(^|\/)\.env(\.(?!example$)[^/]*)?$/, 'variáveis de ambiente (use .env.example)'],
-  [/\.(pem|key|p12|pfx)$/i, 'chave/certificado'],
+  [/\.(pem|ppk|key|p12|pfx)$/i, 'chave/certificado'],
+  [/(^|\/)(aws-creds[^/]*|credentials|\.aws\/.*)$/i, 'credencial da AWS'],
   [/\.(db|db-wal|db-shm|sqlite3?)$/i, 'banco de dados local'],
   [/(^|\/)data\/auth\.json$/, 'senha gerada do painel'],
 ];

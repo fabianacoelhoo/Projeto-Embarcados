@@ -1,0 +1,64 @@
+# EchoMap na AWS (EC2 dual-stack IPv4 + IPv6).
+#   cd deploy/aws && docker compose up -d --build      (o setup-ec2.sh faz tudo isso)
+#
+# Os dois serviços usam a rede do próprio host (network_mode: host): assim o painel e o broker
+# escutam em IPv4 e IPv6 públicos sem configurar IPv6 no Docker, e o Caddy recebe 80/443 nas duas
+# famílias. Portas na máquina (o Security Group decide o que fica aberto para a internet):
+#   80/443  Caddy: HTTPS automático (Let's Encrypt), painel, WebSocket do painel (/ws) e
+#           MQTT por WebSocket com TLS (wss://<host>/mqtt, usado pela ponte do notebook)
+#   1883    broker MQTT com usuário e senha (a placa ESP32 direto na nuvem)
+#   3000    painel sem TLS, só para o Caddy e o healthcheck (NÃO abrir no Security Group)
+name: echomap
+
+services:
+  echomap-dashboard:
+    build:
+      context: ../../applications/dashboard
+    image: echomap-dashboard:local
+    container_name: echomap-dashboard
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      ECHOMAP_MODE: cloud
+      HOST: "::"
+      PORT: "3000"
+      MQTT_PORT: "1883"
+      TRUST_PROXY: "1"
+      DASHBOARD_TRUST_LOCALHOST: "0"
+      DISCOVERY: "0"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: echomap-caddy
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      ECHOMAP_HOSTS: ${ECHOMAP_HOSTS:?defina ECHOMAP_HOSTS em deploy/aws/.env (o setup-ec2.sh preenche)}
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL em deploy/aws/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      echomap-dashboard:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}

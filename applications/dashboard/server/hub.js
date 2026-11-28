@@ -177,7 +177,15 @@ export class Hub extends EventEmitter {
     }
     if (!data || typeof data !== 'object') return;
 
-    const now = Date.now();
+    /* mensagem espelhada pela ponte local -> nuvem: _ts é o horário em que o notebook a recebeu
+       (vale para ocorrências que ficaram na fila enquanto a internet caiu) */
+    let now = Date.now();
+    if (data._ts != null) {
+      const ts = Number(data._ts);
+      if (Number.isFinite(ts) && ts <= now && now - ts < 86400000) now = ts;
+      data = { ...data };
+      delete data._ts;
+    }
     const kind = classify(channel, data);
     const known = this.devices.get(id);
     const mqttActive = source !== 'mqtt' && known?.lastMqttAt != null && now - known.lastMqttAt < PREFER_MQTT_MS;
@@ -191,15 +199,17 @@ export class Hub extends EventEmitter {
       const { event, type, t, ...rest } = data;
       const evtType = event ?? type ?? 'UNKNOWN';
       if (this.isDuplicateEvent(id, evtType, num(t), rest.side, now)) return;
+      this.emit('raw', { deviceId: id, channel, data, ts: now, kind });
       if (!mqttActive) this.touch(id, now, source);
       if (evtType === 'ANCHOR_TOGGLE' || evtType === 'quick_anchor_toggle') {
         this.toggleAnchor(id, rest, 'botão'); /* o pedido vira ANCHOR_CREATED/REMOVED/FAILED */
         return;
       }
-      this.addEvent(id, evtType, { ...rest, deviceT: num(t) });
+      this.addEvent(id, evtType, { ...rest, deviceT: num(t) }, now);
       return;
     }
     if (mqttActive) return; /* mesma leitura ja chegou (ou vai chegar) pelo MQTT */
+    this.emit('raw', { deviceId: id, channel, data, ts: now, kind });
 
     const device = this.touch(id, now, source);
     if (source === 'mqtt') device.lastMqttAt = now;
@@ -267,8 +277,8 @@ export class Hub extends EventEmitter {
     this.db.insertReading(id, now, kind, reading);
   }
 
-  addEvent(deviceId, type, data) {
-    const evt = this.db.insertEvent(deviceId, Date.now(), type, SEVERITY[type] ?? 'info', data);
+  addEvent(deviceId, type, data, ts = Date.now()) {
+    const evt = this.db.insertEvent(deviceId, ts, type, SEVERITY[type] ?? 'info', data);
     this.emit('event', evt);
     return evt;
   }
