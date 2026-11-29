@@ -10,44 +10,51 @@ import { openDb } from '../server/db.js';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'echomap-test-'));
 let n = 0;
 const test = (name, fn) => { fn(); n += 1; console.log(`ok ${n} - ${name}`); };
+const quiet = { log() {}, warn() {} };
 const reqFrom = (addr, cookie) => ({ socket: { remoteAddress: addr }, headers: cookie ? { cookie } : {} });
 
-test('gera senha na primeira vez e reaproveita depois', () => {
-  const a = createAuth({ dataDir: dir });
+test('sem DASHBOARD_PASS: gera a senha do admin uma vez e a mesma vale depois (instalações antigas)', () => {
+  const a = createAuth({ dataDir: dir, log: quiet });
   assert.match(a.password, /^[a-z2-9]{4}-[a-z2-9]{4}$/);
-  assert.equal(createAuth({ dataDir: dir }).password, a.password);
+  assert.equal(a.user, 'admin');
+  const b = createAuth({ dataDir: dir, log: quiet }); /* outro banco vazio: reaproveita data/auth.json */
+  assert.equal(b.password, a.password);
+  assert.equal(b.login(reqFrom('192.168.1.40'), a.password, 'admin').ok, true);
+  /* teclado do celular põe a primeira letra em maiúscula: a senha gerada aceita */
+  assert.equal(b.login(reqFrom('192.168.1.40'), a.password[0].toUpperCase() + a.password.slice(1), 'admin').ok, true);
 });
 
-test('localhost entra direto; outro aparelho precisa de cookie', () => {
-  const a = createAuth({ dataDir: dir });
-  assert.equal(a.allowed(reqFrom('127.0.0.1')), true);
+test('localhost entra direto como admin; outro aparelho precisa de sessão', () => {
+  const a = createAuth({ dataDir: dir, password: 'Senha-Teste-1', log: quiet });
+  assert.equal(a.identify(reqFrom('127.0.0.1')).role, 'admin');
   assert.equal(a.allowed(reqFrom('::ffff:127.0.0.1')), true);
   assert.equal(a.allowed(reqFrom('192.168.1.20')), false);
 });
 
-test('login certo gera cookie valido; cookie forjado nao entra', () => {
-  const a = createAuth({ dataDir: dir, password: 'Senha-Teste' });
-  /* senha configurada (.env/config.json) diferencia maiusculas; so a gerada aceita qualquer caixa */
-  assert.equal(a.login(reqFrom('192.168.1.22'), 'senha-teste').status, 401);
-  const out = a.login(reqFrom('192.168.1.21'), 'Senha-Teste');
+test('login certo gera sessão válida; cookie forjado não entra; senha configurada diferencia maiúsculas', () => {
+  const a = createAuth({ dataDir: dir, password: 'Senha-Teste-1', log: quiet });
+  assert.equal(a.login(reqFrom('192.168.1.22'), 'senha-teste-1', 'admin').status, 401);
+  const out = a.login(reqFrom('192.168.1.21'), 'Senha-Teste-1', 'admin');
   assert.equal(out.ok, true);
+  assert.doesNotMatch(JSON.stringify(out.user), /hash|salt|scrypt/);
   const cookie = out.cookie.split(';')[0];
-  assert.equal(a.allowed(reqFrom('192.168.1.21', cookie)), true);
-  assert.equal(a.allowed(reqFrom('192.168.1.21', 'echomap_sess=99999999999999.xyz')), false);
-  /* trocar a senha derruba as sessoes antigas */
-  assert.equal(createAuth({ dataDir: dir, password: 'outra-senha' }).allowed(reqFrom('192.168.1.21', cookie)), false);
+  assert.equal(a.identify(reqFrom('192.168.1.21', cookie)).user.username, 'admin');
+  assert.equal(a.allowed(reqFrom('192.168.1.21', 'echomap_sess=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')), false);
 });
 
-test('5 senhas erradas bloqueiam o aparelho por 30 s', () => {
-  const a = createAuth({ dataDir: dir, password: 'abcd-efgh' });
+test('5 senhas erradas bloqueiam o aparelho e o usuário por 5 min (429)', () => {
+  const a = createAuth({ dataDir: dir, password: 'abcd-efgh-123', log: quiet });
   const r = reqFrom('192.168.1.30');
-  for (let i = 0; i < 5; i += 1) assert.equal(a.login(r, 'x').status, 401);
-  assert.equal(a.login(r, 'abcd-efgh').status, 429);
-  assert.equal(a.login(reqFrom('192.168.1.31'), 'abcd-efgh').ok, true);
+  for (let i = 0; i < 5; i += 1) assert.equal(a.login(r, 'x', 'admin').status, 401);
+  const blocked = a.login(r, 'abcd-efgh-123', 'admin');
+  assert.equal(blocked.status, 429);
+  assert.match(blocked.error, /5 min/);
+  /* o usuário também fica bloqueado de outro aparelho; outro usuário não */
+  assert.equal(a.login(reqFrom('192.168.1.31'), 'abcd-efgh-123', 'admin').status, 429);
 });
 
 test('auth desligada libera todo mundo', () => {
-  assert.equal(createAuth({ dataDir: dir, enabled: false }).allowed(reqFrom('10.0.0.5')), true);
+  assert.equal(createAuth({ dataDir: dir, enabled: false, log: quiet }).allowed(reqFrom('10.0.0.5')), true);
 });
 
 test('validacao das zonas', () => {

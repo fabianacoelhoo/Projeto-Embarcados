@@ -144,7 +144,7 @@ New-NetFirewallRule -DisplayName "EchoMap MQTT" -Direction Inbound -Protocol TCP
 
 ## Segurança
 
-- **Painel:** no próprio PC abre direto; em outro aparelho pede senha (e usuário, se `DASHBOARD_USER` estiver definido). A senha é guardada como hash scrypt, a comparação é em tempo constante, a sessão é um cookie `HttpOnly` assinado e 5 erros seguidos bloqueiam o aparelho por 30 s. Com `DASHBOARD_TRUST_LOCALHOST=0` até o próprio PC precisa entrar.
+- **Painel:** usuários com papel **Admin** ou **Visualizador** (acompanhante/avaliador, só leitura), gerenciados em **Conta e acesso** (menu do usuário). O primeiro admin nasce do `DASHBOARD_USER`/`DASHBOARD_PASS` do `.env`. Senhas com hash scrypt e sal por usuário, sessões revogáveis no SQLite (duração configurável), bloqueio após tentativas erradas (`429`), troca de senha obrigatória no primeiro acesso e modo demonstração opcional (telas sem login, comandos sempre protegidos). No próprio PC o painel abre direto como admin; com `DASHBOARD_TRUST_LOCALHOST=0`, até o próprio PC precisa entrar. Detalhes em [`applications/dashboard/README.md`](applications/dashboard/README.md#usuários-papéis-e-acesso-ao-painel).
 - **Broker MQTT:** com `MQTT_USER`/`MQTT_PASS` no `.env`, o broker embutido só aceita clientes com essas credenciais; no firmware, as mesmas vão em `secrets.h` (`MQTT_USER`, `MQTT_PASS`). Em qualquer caso, só o próprio servidor publica em `echomap/<id>/cmd`.
 - **Segredos fora do Git:** `.env`, `secrets.h`, bancos `.db`, chaves e arquivos locais do Claude estão no `.gitignore`; modelos em [`applications/dashboard/.env.example`](applications/dashboard/.env.example) e `esp32-esp8266/no-principal/include/secrets.example.h`. O CI reprova se algum deles for versionado.
 

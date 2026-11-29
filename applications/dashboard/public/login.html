@@ -26,7 +26,11 @@
     button:hover { background: var(--primary-hover); }
     button[disabled] { opacity: .6; cursor: progress; }
     .err { color: var(--crit); margin: 12px 0 0; font-size: 14px; min-height: 1.5em; }
-    #userRow { margin-bottom: 16px; } #userRow[hidden] { display: none; }
+    #userRow { margin-bottom: 16px; }
+    input#user { font-family: var(--font); letter-spacing: 0; }
+    .demo { display: block; margin-top: 20px; text-align: center; font-size: 14px; font-weight: 600; color: var(--primary); text-decoration: none; min-height: 44px; line-height: 44px; }
+    .demo[hidden] { display: none; }
+    .demo:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -36,25 +40,25 @@
       EchoMap
     </div>
     <h1>Entrar no painel</h1>
-    <p>Este aparelho precisa da senha do painel. Ela aparece no terminal onde o servidor foi iniciado e na aba Dispositivo, no computador.</p>
+    <p>Entre com o usuário e a senha que o administrador do painel criou para você.</p>
     <form id="f">
-      <div id="userRow" hidden>
+      <div id="userRow">
         <label for="user">Usuário</label>
-        <input id="user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+        <input id="user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
       </div>
-      <label for="pw">Senha do painel</label>
-      <input id="pw" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required autofocus>
+      <label for="pw">Senha</label>
+      <input id="pw" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required>
       <button id="go" type="submit">Entrar</button>
       <p class="err" id="err" role="alert"></p>
     </form>
+    <a class="demo" id="demo" href="/" hidden>Ver sem entrar (modo demonstração)</a>
   </main>
   <script>
     const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
     const userRow = document.getElementById('userRow'), user = document.getElementById('user');
-    /* com DASHBOARD_USER configurado, o servidor pede também o usuário */
+    /* modo demonstração ligado pelo administrador: as telas abrem sem login, só para ver */
     fetch('/api/login-info').then((r) => r.json()).then((info) => {
-      if (!info.userRequired) return;
-      userRow.hidden = false; user.required = true; user.focus();
+      document.getElementById('demo').hidden = !info.demo;
     }).catch(() => {});
     f.addEventListener('submit', async (e) => {
       e.preventDefault();

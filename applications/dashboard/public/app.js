@@ -1,5 +1,6 @@
 /* EchoMap · painel dos responsáveis (sem framework, sem build)
-   Telas: Início, Ao vivo, Ocorrências (+ detalhe), Mapa, Movimento e Dispositivo. */
+   Telas: Início, Ao vivo, Ocorrências (+ detalhe), Mapa, Movimento, Dispositivo e Conta e acesso. */
+import { createAccount } from '/account.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 /* só troca o HTML quando muda: preserva foco do teclado, seleção e estado de hover */
@@ -11,6 +12,8 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } },
 };
+/* conta e acesso (menu do usuário, troca obrigatória de senha, usuários, configurações): public/account.js */
+const account = createAccount({ $, esc, setHTML, toast: (t) => toast(t), fmtAgo: (ts) => fmtAgo(ts) });
 
 const state = {
   devices: new Map(),
@@ -260,6 +263,7 @@ const pendingEvents = () => state.events.filter((e) => !e.ackedAt && e.severity 
 async function loadState() {
   const res = await fetch('/api/state');
   if (res.status === 401) { location.href = `/login.html?next=${encodeURIComponent(`/${location.hash}`)}`; return; }
+  if (res.status === 403) return; /* troca de senha pendente: o modal da conta cuida */
   const data = await res.json();
   state.config = data.config;
   state.serial = data.serial ?? null;
@@ -1135,7 +1139,7 @@ views.mapa = {
       <div class="map-head float"><div><h1>Localização</h1><p class="sub" id="mpSub"></p></div>${deviceChips()}</div>
       <div class="map-dock">
         <section class="float" id="mpWhere"></section>
-        <section class="float">
+        <section class="float admin-only">
           <div class="section-head"><h2>Âncora rápida</h2></div>
           <div id="mpAnchor"></div>
         </section>
@@ -1446,7 +1450,7 @@ views.dispositivo = {
           <dl class="rows" id="dvNet"></dl>
           <div id="dvBroker"></div>
         </section>
-        <section class="panel">
+        <section class="panel admin-only">
           <div class="section-head"><h2>Wi-Fi do EchoMap</h2><div class="channel-row" id="wfBadge"></div></div>
           <div id="wfState"></div>
           <div id="wfOnline">
@@ -1484,7 +1488,7 @@ views.dispositivo = {
         </section>
       </div>
       <div class="c5 stack">
-        <section class="panel">
+        <section class="panel admin-only">
           <div class="section-head"><h2>Nome de quem usa</h2></div>
           <form class="name-form" id="dvName"><label class="sr-only" for="dvNameIn">Nome</label>
             <input type="text" id="dvNameIn" maxlength="60" placeholder="Ex.: Ana" autocomplete="off"><button class="btn" type="submit">Salvar</button></form>
@@ -1493,17 +1497,17 @@ views.dispositivo = {
           <div class="section-head"><h2>Energia</h2><div class="channel-row" id="dvPower"></div></div>
           <div id="dvEnergy"></div>
         </section>
-        <section class="panel">
+        <section class="panel admin-only">
           <div class="section-head"><h2>Calibração assistida</h2><span class="aside" id="calWhen"></span></div>
           <div id="calBody"></div>
         </section>
-        <section class="panel">
+        <section class="panel admin-only">
           <div class="section-head"><h2>Teste dos sensores</h2><span class="aside" id="dvDiagWhen"></span></div>
           <p class="explain" style="margin:0 0 12px">Aponte os dois ultrassônicos para uma parede a 30–100 cm. O resultado de cada lado aparece aqui e em Ao vivo.</p>
           <div id="dvDiag"></div>
           <div class="actions"><button class="btn" type="button" data-cmd="diag" id="dvDiagBtn">${ic('scan')}Testar sensores</button></div>
         </section>
-        <section class="panel">
+        <section class="panel admin-only">
           <div class="section-head"><h2>Avisos no corpo</h2><span class="aside">2 motores de vibração</span></div>
           <ul class="haptics" id="hpList">${HAPTIC.map(([k, t, desc]) => `<li><div><strong>${esc(t)}</strong><span>${esc(desc)}</span></div>
             <button class="btn small" type="button" data-haptic="${k}" aria-label="Tocar ${esc(t)} no dispositivo">${ic('play')}Tocar</button></li>`).join('')}</ul>
@@ -1636,7 +1640,7 @@ views.dispositivo = {
     setHTML($('#dvPanel'),
       row('Computador', esc(srv.host ?? '—'), srv.ips?.length ? `endereços ${srv.ips.map(esc).join(', ')}` : '') +
       cloudRow(this.health, row) +
-      (state.config.auth?.password ? row('Senha para outros aparelhos', `<code>${esc(state.config.auth.password)}</code>`, 'celular ou outro PC pedem essa senha; neste computador o painel abre direto') : '') +
+      (state.config.auth?.password ? row('Login de outros aparelhos', `usuário <code>${esc(state.config.auth.user ?? 'admin')}</code> · senha <code>${esc(state.config.auth.password)}</code>`, 'gerada pelo painel e pedida no primeiro acesso; troque em Conta e acesso. Neste computador o painel abre direto') : '') +
       (srv.mqttPort ? row('Porta MQTT', String(srv.mqttPort), srv.discovery ? 'anunciada na rede para a descoberta automática' : 'descoberta automática desligada') : '') +
       (srv.serial ? row('Cabo USB', `<code>${esc(srv.serial)}</code>`) : '') +
       row('Quase colisão', `impacto em até 1,5 s ou abaixo de ${fmtNum(nearCm(d?.latest?.proximity))} cm`, 'parede ou pessoa parada ao lado só gera o aviso local, sem ocorrência (firmware 1.5)') +
@@ -1679,7 +1683,7 @@ views.dispositivo.unmount = function unmount() { clearInterval(this.hostTimer); 
 
 /* servidor na nuvem (EC2) ou ponte do notebook para a nuvem */
 function cloudRow(h, row) {
-  if (!h) return '';
+  if (!h || !account.isAdmin()) return ''; /* configuração da ponte: só interessa a quem administra */
   const stack = h.ipStack?.dualStack ? (h.ipStack.ipv6Global ? 'IPv4 + IPv6' : 'IPv4 (sem IPv6 público nesta máquina)') : 'IPv4';
   if (h.mode === 'cloud') return row('Servidor', 'Nuvem (AWS EC2)', `${stack} · ${h.mqtt?.bridgeConnected ? 'recebendo a ponte do notebook' : 'ponte do notebook desconectada'}`);
   const b = h.cloudBridge;
@@ -1879,7 +1883,8 @@ views.dispositivo.refreshWifi = function refreshWifi(d, st) {
 
 /* ================================================================ roteador */
 const view = { name: null, impl: null };
-const ROUTES = { '': 'inicio', 'ao-vivo': 'ao-vivo', ocorrencias: 'ocorrencias', alerta: 'alerta', mapa: 'mapa', movimento: 'movimento', dispositivo: 'dispositivo' };
+const ROUTES = { '': 'inicio', 'ao-vivo': 'ao-vivo', ocorrencias: 'ocorrencias', alerta: 'alerta', mapa: 'mapa', movimento: 'movimento', dispositivo: 'dispositivo', conta: 'conta' };
+views.conta = account.view;
 
 function route() {
   const [, seg = '', arg] = location.hash.replace(/^#/, '').split('/');
@@ -1933,5 +1938,8 @@ function toggleTheme() {
 applyTheme(store.get('echomap.theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 $('#themeBtn').addEventListener('click', toggleTheme);
 
+account.installFetchGuard();
+await account.loadMe();
 route();
-connectWs();
+/* com troca de senha pendente o servidor recusa o tempo real; ele liga depois que a senha nova é salva */
+if (!account.me?.must_change_password) connectWs();

@@ -27,10 +27,11 @@ hub.commandSenders.push((deviceId, command) => usb.send(deviceId, command));
 const dataDir = path.dirname(config.dbFile);
 /* senha do painel para outros aparelhos (no próprio computador abre direto) */
 const auth = createAuth({
+  db,
   dataDir,
   password: config.auth?.password || null,
   user: config.auth?.user || null,
-  secret: config.auth?.secret || null,
+  resetAdmin: Boolean(config.auth?.resetAdmin),
   enabled: config.auth?.enabled !== false,
   trustLocalhost: config.auth?.trustLocalhost !== false,
   secure: Boolean(config.auth?.secureCookie),
@@ -125,7 +126,9 @@ const mqttWss = new WebSocketServer({ noServer: true, perMessageDeflate: false }
 server.on('upgrade', (req, socket, head) => {
   const pathname = new URL(req.url ?? '/', 'http://x').pathname;
   if (pathname === '/ws') {
-    if (!auth.allowed(req)) { socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); return; }
+    const who = auth.identify(req);
+    /* sem login, ou com troca de senha pendente: nada de dados em tempo real */
+    if (!who || (who.kind === 'user' && Number(who.user.must_change_password))) { socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n'); return; }
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   } else if (pathname === '/mqtt' && mqttCtl?.handleStream) {
     mqttWss.handleUpgrade(req, socket, head, (ws) => mqttCtl.handleStream(createWebSocketStream(ws)));
@@ -159,11 +162,10 @@ const onListening = () => {
   console.log(`[HTTP] Dashboard em http://localhost:${config.httpPort}${a?.address === '::' ? ' (IPv4 + IPv6)' : ''}${config.mode === 'cloud' ? ' - modo nuvem' : ''}`);
   const ips = localIps();
   if (auth.enabled) {
-    const quem = auth.user ? `o usuário "${auth.user}" e ` : '';
-    const local = auth.trustLocalhost ? 'Neste computador o painel abre direto. ' : '';
-    /* a senha gerada aparece aqui; a definida no .env nunca é impressa */
-    console.log(`[SENHA] ${local}Em outro aparelho (celular, outro PC), use ${quem}${auth.fromConfig ? 'a senha do DASHBOARD_PASS' : `a senha: ${auth.password}`}`);
-    console.log(`        ${auth.source}`);
+    const local = auth.trustLocalhost ? 'Neste computador o painel abre direto (como administrador). ' : '';
+    /* a senha gerada aparece aqui enquanto não for trocada; a definida no .env nunca é impressa */
+    const pass = auth.password ? `a senha: ${auth.password}` : auth.fromConfig ? 'a senha do DASHBOARD_PASS' : 'a senha definida em Conta e acesso';
+    console.log(`[SENHA] ${local}Em outro aparelho: usuário "${auth.user}" e ${pass}. ${auth.userCount()} usuário(s) cadastrado(s); gerencie no menu do usuário > Conta e acesso.`);
   }
   if (ips.length) console.log(`[INFO] IPs desta maquina: ${ips.join(', ')} (so precisa deles se a placa usar IP fixo em vez de "auto")`);
   const em = email.status({ local: true });
