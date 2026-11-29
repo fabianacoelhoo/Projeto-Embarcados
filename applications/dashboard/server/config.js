@@ -66,6 +66,8 @@ function load() {
   if (process.env.DASHBOARD_TRUST_LOCALHOST === '0') cfg.auth.trustLocalhost = false;
   /* esqueceu a senha do admin: DASHBOARD_RESET_ADMIN=1 aplica de novo o DASHBOARD_PASS ao reiniciar */
   if (process.env.DASHBOARD_RESET_ADMIN === '1') cfg.auth.resetAdmin = true;
+  /* chave gratuita dos mapas da CARTO (carto.com/basemaps/apikey); sem ela o mapa usa o OpenStreetMap */
+  if (process.env.CARTO_BASEMAPS_KEY) cfg.map = { ...(cfg.map ?? {}), cartoKey: process.env.CARTO_BASEMAPS_KEY.trim() };
   if (process.env.MQTT_USER && process.env.MQTT_PASS) { cfg.mqtt.username = process.env.MQTT_USER; cfg.mqtt.password = process.env.MQTT_PASS; }
   /* config.json antigo ("enabled": false com uma porta de exemplo): a porta só vale se estava habilitada */
   if (cfg.serial.enabled === false && !process.env.SERIAL_PORT) cfg.serial.path = null;

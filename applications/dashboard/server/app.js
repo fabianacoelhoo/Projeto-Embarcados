@@ -37,6 +37,8 @@ export function createApp(ctx) {
       role: req.identity?.role ?? null,
     },
     offlineAfterMs: config.offlineAfterMs,
+    /* a chave da CARTO vai para o navegador de qualquer forma (fica na URL dos blocos do mapa) */
+    map: { cartoKey: config.map?.cartoKey || null },
     server: {
       host: os.hostname(),
       ips: localIps(),

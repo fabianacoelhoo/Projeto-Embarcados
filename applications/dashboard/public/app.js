@@ -688,7 +688,14 @@ function lineChart(el, tip, { pts, windowMs, series, yFloor = 60, bands = [], re
    filtro de cor vale só para os tiles (classe osm-fallback), nunca para o calor, zonas e marcadores. */
 function baseTiles(map) {
   const dark = document.documentElement.dataset.theme === 'dark';
-  const carto = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, {
+  const osm = () => {
+    map.getContainer().classList.add('osm-fallback');
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  };
+  /* a CARTO agora exige chave (gratuita); sem ela os blocos vêm com a marca "API key required" */
+  const key = state.config?.map?.cartoKey;
+  if (!key) { osm(); return; }
+  const carto = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(key)}`, {
     subdomains: 'abcd', maxZoom: 20, crossOrigin: true,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
   });
@@ -699,8 +706,7 @@ function baseTiles(map) {
     if (swapped || loaded > 0 || failed < 4) return;
     swapped = true;
     map.removeLayer(carto);
-    map.getContainer().classList.add('osm-fallback');
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+    osm();
   });
   carto.addTo(map);
 }
