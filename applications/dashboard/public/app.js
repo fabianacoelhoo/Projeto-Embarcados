@@ -1683,9 +1683,11 @@ function cloudRow(h, row) {
   const stack = h.ipStack?.dualStack ? (h.ipStack.ipv6Global ? 'IPv4 + IPv6' : 'IPv4 (sem IPv6 público nesta máquina)') : 'IPv4';
   if (h.mode === 'cloud') return row('Servidor', 'Nuvem (AWS EC2)', `${stack} · ${h.mqtt?.bridgeConnected ? 'recebendo a ponte do notebook' : 'ponte do notebook desconectada'}`);
   const b = h.cloudBridge;
-  if (!b) return '';
+  if (!b?.enabled) return row('Ponte para a nuvem', '<span class="tone-muted">Desligada</span>',
+    'para espelhar este painel na AWS, preencha <code>CLOUD_MQTT_URL</code>, <code>CLOUD_MQTT_USER</code> e <code>CLOUD_MQTT_PASS</code> no <code>.env</code> e reinicie o servidor');
+  if (b.problem) return row('Ponte para a nuvem', '<span class="tone-warning">Incompleta</span>', `${esc(b.problem)} · reinicie o servidor depois de salvar`);
   return row('Ponte para a nuvem', b.connected ? '<span class="tone-good">Conectada</span>' : '<span class="tone-warning">Sem conexão</span>',
-    `${esc(b.url)}${b.queuedEvents ? ` · ${b.queuedEvents} ocorrências esperando a internet` : ''}${b.connected ? '' : ' · este painel segue normal'}`);
+    `${esc(b.url)}${b.queuedEvents ? ` · ${b.queuedEvents} ocorrências esperando a internet` : ''}${b.connected ? '' : ` · ${b.lastError ? `${esc(b.lastError)} · ` : ''}este painel segue normal`}`);
 }
 
 /* alertas por e-mail: modo (ativo / desativado / teste), destinatários e últimos envios */

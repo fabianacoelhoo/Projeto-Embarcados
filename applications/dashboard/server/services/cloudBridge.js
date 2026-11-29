@@ -22,11 +22,18 @@ const READING_MAX_AGE_MS = 30000;
 
 export function cloudBridgeConfigFromEnv(env = process.env) {
   const url = String(env.CLOUD_MQTT_URL ?? '').trim();
+  const username = env.CLOUD_MQTT_USER || env.MQTT_USER || undefined;
+  const password = env.CLOUD_MQTT_PASS || env.MQTT_PASS || undefined;
+  /* com usuário e sem senha a nuvem sempre recusaria: avisa em vez de tentar a cada 5 s */
+  const problem = !url ? null
+    : !/^(wss?|mqtts?):\/\//i.test(url) ? 'CLOUD_MQTT_URL deve começar com wss:// (ou mqtt://)'
+      : username && !password ? 'falta CLOUD_MQTT_PASS no .env' : null;
   return {
     enabled: Boolean(url),
+    problem,
     url,
-    username: env.CLOUD_MQTT_USER || env.MQTT_USER || undefined,
-    password: env.CLOUD_MQTT_PASS || env.MQTT_PASS || undefined,
+    username,
+    password,
     prefix: env.CLOUD_TOPIC_PREFIX || 'echomap',
     commands: env.CLOUD_BRIDGE_COMMANDS !== '0',
     eventQueueMax: Number(env.CLOUD_QUEUE_MAX) > 0 ? Number(env.CLOUD_QUEUE_MAX) : 2000,
@@ -41,7 +48,7 @@ export const safeUrl = (u) => String(u ?? '').replace(/\/\/[^@/]*@/, '//');
 export function createCloudBridge({ hub, hotspots = null, config, mqttLib = null, log = console, now = () => Date.now() }) {
   const cfg = config;
   const state = {
-    enabled: cfg.enabled, url: safeUrl(cfg.url), connected: false, connectedAt: null, lastError: null,
+    enabled: cfg.enabled, url: safeUrl(cfg.url), connected: false, connectedAt: null, lastError: cfg.problem ?? null, problem: cfg.problem ?? null,
     sent: 0, dropped: 0, commands: 0, snapshots: 0,
   };
   const events = []; /* ocorrências esperando conexão (nunca descartadas antes de eventQueueMax) */
@@ -115,6 +122,7 @@ export function createCloudBridge({ hub, hotspots = null, config, mqttLib = null
 
   async function start() {
     if (!cfg.enabled) return;
+    if (cfg.problem) { log.warn?.(`[NUVEM] Ponte não iniciada: ${cfg.problem}.`); return; }
     hub.on('raw', onRaw);
     let mqtt = mqttLib;
     if (!mqtt) mqtt = (await import('mqtt')).default;

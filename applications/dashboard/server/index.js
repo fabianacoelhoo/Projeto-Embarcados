@@ -107,7 +107,7 @@ const health = () => {
     },
     dbHotspotsCount: hotspots.count(),
     devicesOnline: hub.listDevices().filter((d) => d.online).length,
-    cloudBridge: cloud.status().enabled ? (({ connected, url, queuedEvents, sent, lastError }) => ({ connected, url, queuedEvents, sent, lastError }))(cloud.status()) : null,
+    cloudBridge: (({ enabled, connected, url, queuedEvents, sent, lastError, problem }) => ({ enabled, connected, url, queuedEvents, sent, lastError, problem }))(cloud.status()),
     s3Backup: s3 ? { configured: true, last: s3.status().last?.ts ?? null } : { configured: false },
     version: process.env.npm_package_version ?? null,
   };
@@ -170,7 +170,8 @@ const onListening = () => {
   console.log(`[EMAIL] Alertas por e-mail: ${em.mode === 'disabled' ? 'desativados (EMAIL_ENABLED=1 no .env)' : `${em.mode === 'mock' ? 'modo teste (mock)' : `ativos via ${em.provider}`} para ${em.recipients.join(', ') || '(ninguem)'}${em.problems.length ? ` - falta: ${em.problems.join('; ')}` : ''}`}`);
   console.log(config.mqtt.username ? '[MQTT] Broker com usuário e senha (MQTT_USER/MQTT_PASS).' : '[MQTT] Broker aberto na rede local (defina MQTT_USER e MQTT_PASS no .env para exigir senha).');
   const cs = cloud.status();
-  if (cs.enabled) console.log(`[NUVEM] Ponte local -> nuvem ligada para ${cs.url} (o painel local não depende dela).`);
+  if (cs.enabled && !cs.problem) console.log(`[NUVEM] Ponte local -> nuvem ligada para ${cs.url} (o painel local não depende dela).`);
+  else if (!cs.enabled && config.mode !== 'cloud') console.log('[NUVEM] Ponte para a nuvem desligada (preencha CLOUD_MQTT_URL, CLOUD_MQTT_USER e CLOUD_MQTT_PASS no .env para espelhar na AWS).');
   if (s3) console.log(`[S3] Cópia das áreas críticas em s3://${s3cfg.bucket}/${s3cfg.prefix}${s3cfg.everyMs ? ` a cada ${s3cfg.everyMs / 3600000} h` : ' (só pelo botão do Mapa)'}.`);
   if (config.mqtt.embeddedBroker) startDiscovery(config.discovery, { mqttPort: config.mqtt.port, httpPort: config.httpPort });
 };

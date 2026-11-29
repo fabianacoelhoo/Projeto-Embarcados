@@ -36,11 +36,13 @@ function fakeMqtt() {
   return { client, lib };
 }
 
-await test('configuração: só liga com CLOUD_MQTT_URL; usuário/senha não aparecem no endereço mostrado', () => {
+await test('configuração: só liga com CLOUD_MQTT_URL, avisa se falta a senha; usuário/senha não aparecem no endereço mostrado', () => {
   assert.equal(cloudBridgeConfigFromEnv({}).enabled, false);
   const c = cloudBridgeConfigFromEnv({ CLOUD_MQTT_URL: 'wss://echo.exemplo.com/mqtt', MQTT_USER: 'u', MQTT_PASS: 'p' });
   assert.deepEqual([c.enabled, c.username, c.password, c.commands], [true, 'u', 'p', true]);
   assert.equal(safeUrl('mqtts://u:segredo@host:8883'), 'mqtts://host:8883');
+  assert.equal(cloudBridgeConfigFromEnv({ CLOUD_MQTT_URL: 'wss://x/mqtt', CLOUD_MQTT_USER: 'echomap' }).problem, 'falta CLOUD_MQTT_PASS no .env');
+  assert.match(cloudBridgeConfigFromEnv({ CLOUD_MQTT_URL: 'x.sslip.io' }).problem, /wss:\/\//);
 });
 
 await test('ponte: espelha leituras e ocorrências com o horário original; sem conexão guarda na fila', async () => {
