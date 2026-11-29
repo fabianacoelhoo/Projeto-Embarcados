@@ -683,41 +683,81 @@ function lineChart(el, tip, { pts, windowMs, series, yFloor = 60, bands = [], re
   hit.addEventListener('mouseleave', () => draw(null));
 }
 
-function makeMap(el, { zoom = 4, interactive = true, zoomPos = 'topleft' } = {}) {
+/* Mapa base com rótulos legíveis: CARTO Positron (claro) e Dark Matter (escuro). Se esses tiles não
+   carregarem (rede bloqueada, CDN fora do ar), cai sozinho para o OpenStreetMap; no tema escuro o
+   filtro de cor vale só para os tiles (classe osm-fallback), nunca para o calor, zonas e marcadores. */
+function baseTiles(map) {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const carto = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png`, {
+    subdomains: 'abcd', maxZoom: 20, crossOrigin: true,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  });
+  let loaded = 0, failed = 0, swapped = false;
+  carto.on('tileload', () => { loaded += 1; });
+  carto.on('tileerror', () => {
+    failed += 1;
+    if (swapped || loaded > 0 || failed < 4) return;
+    swapped = true;
+    map.removeLayer(carto);
+    map.getContainer().classList.add('osm-fallback');
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+  });
+  carto.addTo(map);
+}
+
+function makeMap(el, { zoom = 4, interactive = true, zoomPos = 'topleft', follow = true } = {}) {
   if (typeof L === 'undefined') return null;
   const map = L.map(el, { zoomControl: false, attributionControl: true, dragging: interactive, scrollWheelZoom: interactive }).setView([-8.05, -34.9], zoom);
   if (interactive) L.control.zoom({ position: zoomPos, zoomInTitle: 'Aproximar', zoomOutTitle: 'Afastar' }).addTo(map);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+  map.attributionControl.setPrefix(false);
+  baseTiles(map);
   const css = getComputedStyle(document.documentElement);
   const good = css.getPropertyValue('--good-solid').trim(), echo = css.getPropertyValue('--primary').trim();
   const zoneLayer = L.layerGroup().addTo(map);
+  const zoneCircles = new Map(); /* id da zona -> círculo (para enquadrar pela lista) */
   const setZones = (list) => {
     zoneLayer.clearLayers();
-    for (const z of list ?? []) {
+    zoneCircles.clear();
+    (list ?? []).forEach((z, i) => {
       const dyn = z.type === 'dynamic';
-      /* âncora rápida: tracejado curto na cor do eco, com o tempo que falta */
-      L.circle([z.lat, z.lon], { radius: z.radiusM, color: dyn ? echo : good, weight: dyn ? 3 : 2, dashArray: dyn ? '3 7' : '6 6', fillOpacity: dyn ? 0.12 : 0.08 })
-        .bindTooltip(dyn ? `Âncora rápida, expira em ${fmtLeft((z.expiresAt ?? 0) - Date.now())}` : `Zona segura: ${z.name}`).addTo(zoneLayer);
-    }
+      /* zona fixa: tracejado verde um pouco mais forte e o nome no topo da borda;
+         âncora rápida: tracejado curto na cor do eco, com o tempo que falta */
+      const c = L.circle([z.lat, z.lon], { radius: z.radiusM, color: dyn ? echo : good, weight: dyn ? 3 : 2.5, dashArray: dyn ? '3 7' : '8 6', opacity: 0.95, fillOpacity: dyn ? 0.12 : 0.1, bubblingMouseEvents: true });
+      if (dyn) c.bindTooltip(`Âncora rápida, expira em ${fmtLeft((z.expiresAt ?? 0) - Date.now())}`);
+      c.addTo(zoneLayer);
+      zoneCircles.set(String(z.id ?? `i${i}`), c);
+      if (!dyn && interactive) {
+        L.tooltip({ permanent: true, direction: 'top', className: 'zone-label', offset: [0, -2], interactive: false })
+          .setLatLng([z.lat + z.radiusM / 111320, z.lon]).setContent(esc(z.name)).addTo(zoneLayer);
+      }
+    });
   };
   setZones(state.config.safeZones);
   const trail = L.polyline([], { color: echo, weight: 2.5, opacity: 0.75 }).addTo(map);
-  let marker = null, acc = null;
+  const device = L.layerGroup().addTo(map);
+  let marker = null, acc = null, last = null;
   return {
     map,
     setZones,
+    zoneBounds: (id) => zoneCircles.get(String(id))?.getBounds() ?? null,
+    zonesBounds: () => [...zoneCircles.values()].map((c) => c.getBounds()),
+    setZonesVisible(on) { if (on) zoneLayer.addTo(map); else zoneLayer.remove(); },
+    setTrailVisible(on) { if (on) trail.addTo(map); else trail.remove(); },
+    deviceLatLng: () => last,
     update(loc, track) {
       if (!loc || loc.lat == null) return;
       const ll = [loc.lat, loc.lon];
+      last = ll;
       if (!marker) {
-        acc = L.circle(ll, { radius: loc.accuracyM ?? 10, color: echo, weight: 1, fillOpacity: 0.12 }).addTo(map);
-        marker = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 2.5, fillColor: echo, fillOpacity: 1 }).addTo(map);
-        map.setView(ll, 17);
+        acc = L.circle(ll, { radius: loc.accuracyM ?? 10, color: echo, weight: 1, fillOpacity: 0.12, interactive: false }).addTo(device);
+        marker = L.circleMarker(ll, { radius: 7, color: '#fff', weight: 2.5, fillColor: echo, fillOpacity: 1 }).bindTooltip('Posição do dispositivo').addTo(device);
+        if (follow) map.setView(ll, 17);
       }
       marker.setLatLng(ll);
       acc.setLatLng(ll).setRadius(loc.accuracyM ?? 10);
       if (track) trail.setLatLngs(track);
-      if (!map.getBounds().pad(-0.1).contains(ll)) map.panTo(ll);
+      /* follow: true acompanha a pessoa; 'first' só centraliza no primeiro fix (tela Mapa: quem olha manda) */
+      if (follow === true && !map.getBounds().pad(-0.1).contains(ll)) map.panTo(ll);
     },
     destroy() { map.remove(); },
   };
@@ -1129,35 +1169,96 @@ views.alerta = {
   unmount() { this.map?.destroy(); this.map = null; },
 };
 
-/* ---------------- Mapa ---------------- */
+
+/* ---------------- Mapa: calor das áreas críticas, pontos críticos, zonas e trajeto ---------------- */
+/* gradiente térmico por tema: frio (poucas ocorrências) -> quente (área crítica) */
+const HEAT_GRADIENT = {
+  dark: { 0.2: '#0ea5e9', 0.45: '#22c55e', 0.65: '#f59e0b', 0.85: '#f97316', 1.0: '#ef4444' },
+  light: { 0.2: '#0284c7', 0.45: '#16a34a', 0.65: '#d97706', 0.85: '#ea580c', 1.0: '#dc2626' },
+};
+const HEAT_MIN_OPACITY = { dark: 0.35, light: 0.3 };
+const MAP_PERIODS = [['24h', '24 h'], ['7', '7 dias'], ['30', '30 dias'], ['all', 'Tudo']];
+const MAP_MODES = [['heat', 'Mapa de calor'], ['grid', 'Pontos críticos'], ['both', 'Ambos']];
+const MAP_LAYERS = [['heat', 'Calor'], ['top', 'Críticos'], ['zones', 'Zonas'], ['trail', 'Trajeto']];
+const themeKey = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+const riskTone = (s) => (s >= 70 ? 'risk-high' : s >= 40 ? 'risk-mid' : 'risk-low');
+const riskColor = (s) => getComputedStyle(document.documentElement).getPropertyValue(s >= 70 ? '--crit-solid' : s >= 40 ? '--warn-solid' : '--primary').trim();
+/* peso no calor: score 0..100 -> 0,15..1 (área isolada fica suave, crítica brilha) */
+const heatWeight = (s) => 0.15 + 0.85 * Math.min(1, Math.max(0, Number(s) || 0) / 100);
+/* raio e desfoque pelo zoom: longe = manchas grandes e unificadas; perto da rua = foco na esquina */
+const heatSize = (z) => {
+  const radius = Math.round(Math.max(14, Math.min(40, 40 - (z - 12) * 4.2)));
+  return { radius, blur: Math.round(radius * 0.8) };
+};
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const mapPrefs = {
+  get() {
+    let layers = {};
+    try { layers = JSON.parse(store.get('echomap.map.layers') ?? '{}') ?? {}; } catch { /* padrão */ }
+    return {
+      layers: { heat: layers.heat !== false, top: layers.top !== false, zones: layers.zones !== false, trail: layers.trail !== false },
+      mode: ['heat', 'grid', 'both'].includes(store.get('echomap.map.mode')) ? store.get('echomap.map.mode') : 'heat',
+      period: MAP_PERIODS.some(([k]) => k === store.get('echomap.map.period')) ? store.get('echomap.map.period') : '7',
+    };
+  },
+  save(p) {
+    store.set('echomap.map.layers', JSON.stringify(p.layers));
+    store.set('echomap.map.mode', p.mode);
+    store.set('echomap.map.period', p.period);
+  },
+};
+const periodStart = (p) => (p === 'all' ? 0 : p === '24h' ? Date.now() - 86400000 : Date.now() - Number(p) * 86400000);
+
+/* popup de uma área crítica, no tema atual */
+function hotspotPopup(h) {
+  const total = (h.leftHits ?? 0) + (h.rightHits ?? 0);
+  const leftPct = total ? Math.round((100 * h.leftHits) / total) : 50;
+  return `<div class="hs-pop">
+    <div class="hs-pop-top"><span class="hs-score ${riskTone(h.riskScore)}"><span class="num">${fmtNum(h.riskScore)}</span></span>
+      <div><strong>${h.label ? esc(h.label) : 'Área crítica'}</strong><span class="s">risco de 0 a 100 · trecho de ~20 m</span></div></div>
+    <dl class="hs-pop-facts">
+      <div><dt>Ocorrências</dt><dd class="num">${fmtNum(h.eventCount)}</dd></div>
+      <div><dt>Críticas</dt><dd class="num">${fmtNum(h.criticalTtcCount)}</dd></div>
+      <div><dt>Distância média</dt><dd class="num">${h.avgMinDistanceCm != null ? `${fmtNum(h.avgMinDistanceCm)} cm` : '—'}</dd></div>
+      <div><dt>Última</dt><dd>${esc(fmtAgo(h.lastSeen))}</dd></div>
+    </dl>
+    <div class="lr" role="img" aria-label="Lado do obstáculo: ${h.leftHits} à esquerda, ${h.rightHits} à direita">
+      <span>Esq. <b class="num">${h.leftHits}</b></span>
+      <span class="lr-bar" aria-hidden="true"><i style="width:${leftPct}%"></i></span>
+      <span>Dir. <b class="num">${h.rightHits}</b></span>
+    </div>
+  </div>`;
+}
+
 views.mapa = {
-  mount: () => `
-    <div class="map-stage">
-      <div class="map-box"><div class="map" id="mpMap" role="region" aria-label="Mapa com a posição, o trajeto e as zonas seguras"></div>
-        <div class="map-empty" id="mpEmpty"><strong>Aguardando o GPS</strong>
-          <span>A posição aparece quando o GPS do dispositivo encontrar satélites. Em ambiente fechado pode demorar ou não acontecer; perto de uma janela costuma funcionar.</span></div></div>
+  mount: () => {
+    const p = mapPrefs.get();
+    const seg = (id, label, opts, cur) => `<div class="seg" role="radiogroup" aria-label="${label}" id="${id}">${opts.map(([k, t]) =>
+      `<button type="button" role="radio" data-v="${k}" aria-checked="${k === cur}" class="${k === cur ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    return `
+    <div class="map-stage" id="mpStage">
+      <div class="map-box"><div class="map" id="mpMap" role="region" aria-label="Mapa com áreas críticas, zonas seguras, posição e trajeto"></div>
+        <div class="gps-pill" id="mpGps" role="status" hidden>
+          <i class="dot warn" aria-hidden="true"></i>
+          <span><b>Aguardando sinal do GPS</b><span class="gp-more"> · Exibindo histórico e zonas</span></span>
+          <button type="button" class="gp-info" id="mpGpsInfo" aria-expanded="false" aria-controls="mpGpsTip" aria-label="Por que o GPS demora?">${ic('info')}</button>
+          <div class="gp-tip" id="mpGpsTip" hidden>A posição aparece quando o GPS do dispositivo encontrar satélites. Em ambiente fechado pode demorar ou não acontecer; perto de uma janela costuma funcionar. Enquanto isso, o mapa continua mostrando o histórico de áreas críticas e as zonas seguras.</div>
+        </div>
+      </div>
       <div class="map-head float"><div><h1>Localização</h1><p class="sub" id="mpSub"></p></div>${deviceChips()}</div>
-      <div class="map-dock">
+      <aside class="map-dock" id="mpDock" aria-label="Painel do mapa">
+        <div class="dock-head">
+          ${seg('mpPeriod', 'Período', MAP_PERIODS, p.period)}
+          ${seg('mpMode', 'Visualização das áreas', MAP_MODES, p.mode)}
+          <p class="dh-sum" id="mpSum" aria-live="polite">&nbsp;</p>
+        </div>
         <section class="float" id="mpWhere"></section>
         <section class="float admin-only">
           <div class="section-head"><h2>Âncora rápida</h2></div>
           <div id="mpAnchor"></div>
         </section>
-        <section class="float">
-          <div class="section-head"><h2>Mapa de calor de obstáculos</h2></div>
-          <div class="heat-row">
-            <label class="check"><input type="checkbox" id="hmOn"> Mostrar no mapa</label>
-            <label class="sr-only" for="hmPeriod">Período</label>
-            <select id="hmPeriod">
-              <option value="today">Hoje</option><option value="7" selected>7 dias</option><option value="30">30 dias</option><option value="all">Tudo</option>
-            </select>
-          </div>
-          <div class="heat-legend" aria-hidden="true"><span>poucas</span><i></i><span>muitas quase colisões</span></div>
-          <p class="explain" id="hmInfo">Mostra onde as quase colisões aconteceram, pela posição do GPS no momento de cada uma. Aproximações mais rápidas pesam mais.</p>
-        </section>
-        <section class="float">
-          <div class="section-head"><h2>Áreas críticas</h2><span class="aside" id="hsCount"></span></div>
-          <label class="check"><input type="checkbox" id="hsOn" checked> Destacar no mapa</label>
+        <details class="float" open id="mpHotBox">
+          <summary>Áreas críticas <span class="cnt" id="hsCount"></span>${ic('chevron')}</summary>
           <ol class="hotspots" id="hsList"></ol>
           <div class="actions col">
             <a class="btn" id="hsGeo" href="/api/hotspots/export?format=geojson" download>${ic('pin')}Exportar Barreiras (GeoJSON)</a>
@@ -1165,8 +1266,8 @@ views.mapa = {
             <button class="btn" type="button" id="hsS3" hidden>${ic('check')}Salvar cópia na nuvem (S3)</button>
           </div>
           <p class="explain" id="hsS3Info" hidden></p>
-          <p class="explain">Trechos de rua (~20 m) onde quase colisões e batidas se repetem. O risco sobe com a frequência, com aproximações rápidas e com obstáculos muito perto, e cai com o tempo. O período segue o do mapa de calor.</p>
-        </section>
+          <p class="explain">Trechos de rua (~20 m) onde quase colisões e batidas se repetem. O risco sobe com a frequência, com aproximações rápidas e com obstáculos muito perto, e cai com o tempo. Toque numa área para vê-la no mapa.</p>
+        </details>
         <details class="float" open>
           <summary>Zonas seguras <span class="cnt" id="mpZoneCount"></span>${ic('chevron')}</summary>
           <ul class="zones" id="mpZones"></ul>
@@ -1201,15 +1302,29 @@ views.mapa = {
             <button class="btn primary" type="submit">Cadastrar este local</button>
           </form>
         </details>
-      </div>
-    </div>`,
+      </aside>
+    </div>`;
+  },
   after() {
-    this.m = makeMap($('#mpMap'), { zoomPos: 'topright' });
-    this.m?.map.attributionControl.setPosition('bottomleft');
+    this.prefs = mapPrefs.get();
+    this.hot = [];
+    this.layers = { heat: null, grid: null, top: null };
+    this.activeCell = null;
+    this.fitted = false;
+    this.m = makeMap($('#mpMap'), { zoomPos: 'topright', follow: 'first' });
+    const map = this.m?.map;
+    if (map) {
+      map.attributionControl.setPosition('bottomleft');
+      this.buildHud(map);
+      map.on('zoomend', () => {
+        if (this.layers.heat) this.layers.heat.setOptions(heatSize(map.getZoom()));
+      });
+      map.on('moveend zoomend', () => this.updateVisibleCount());
+    }
+    this.applyLayerVisibility();
     this.draft = null;
-    const z0 = (state.config.safeZones ?? [])[0];
-    const loc = current()?.latest?.location;
-    if (this.m && z0 && !(loc && loc.lat != null)) this.m.map.setView([z0.lat, z0.lon], 16);
+
+    /* criar zona: clique no mapa (só quem administra) */
     const radius = () => Math.min(5000, Math.max(20, Number($('#zRadius').value) || 100));
     const setCenter = (lat, lon) => {
       this.draft = { lat, lon };
@@ -1219,72 +1334,61 @@ views.mapa = {
       this.preview.setLatLng([lat, lon]).setRadius(radius());
     };
     const clearDraft = () => { this.draft = null; this.preview?.remove(); this.preview = null; $('#zCenter').textContent = 'Clique no mapa no centro da zona.'; };
-    this.m?.map.on('click', (ev) => { $('#zAdd').open = true; setCenter(ev.latlng.lat, ev.latlng.lng); });
+    map?.on('click', (ev) => {
+      if (!account.isAdmin()) return;
+      $('#zAdd').open = true;
+      setCenter(ev.latlng.lat, ev.latlng.lng);
+    });
     $('#zRadius').addEventListener('input', () => this.preview?.setRadius(radius()));
     $('#zAdd').addEventListener('toggle', () => { if (!$('#zAdd').open) clearDraft(); });
     $('#zHere').addEventListener('click', () => {
       const l = current()?.latest?.location;
       if (l?.lat != null) { setCenter(l.lat, l.lon); this.m?.map.setView([l.lat, l.lon], 17); }
     });
-    /* mapa de calor */
-    const loadHeat = async () => {
-      if (!$('#hmOn').checked || !this.m) return;
-      if (typeof L.heatLayer !== 'function') { $('#hmInfo').textContent = 'O componente do mapa de calor não carregou (public/vendor/leaflet-heat).'; return; }
-      const p = $('#hmPeriod').value, now = Date.now();
-      const from = p === 'all' ? 0 : p === 'today' ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : now - Number(p) * 86400000;
-      const d = current();
-      const res = await fetch(`/api/heatmap?from=${from}&to=${now}${d ? `&deviceId=${encodeURIComponent(d.id)}` : ''}`).catch(() => null);
-      const data = res?.ok ? await res.json() : null;
-      if (!data || !this.m || !$('#hmOn').checked) return;
-      this.heat?.remove();
-      this.heat = L.heatLayer(data.points, {
-        radius: 24, blur: 18, maxZoom: 18, max: Math.max(1, data.max),
-        gradient: { 0.2: '#2c7bb6', 0.4: '#abd9e9', 0.6: '#ffffbf', 0.8: '#fdae61', 1: '#d7191c' },
-      }).addTo(this.m.map);
-      $('#hmInfo').textContent = data.total
-        ? `${data.matched} de ${data.total} quase colisões no mapa${data.unmatched ? ` (${data.unmatched} sem posição de GPS no momento)` : ''}, em ${data.points.length} ${data.points.length === 1 ? 'ponto' : 'pontos'}.`
-        : 'Nenhuma quase colisão nesse período.';
-      if (data.points.length && !(current()?.latest?.location?.lat != null)) this.m.map.fitBounds(data.points.map((q) => [q[0], q[1]]), { maxZoom: 17, padding: [30, 30] });
-    };
-    const clearHeat = () => { this.heat?.remove(); this.heat = null; };
-    $('#hmOn').addEventListener('change', () => { if ($('#hmOn').checked) loadHeat(); else clearHeat(); });
-    $('#hmPeriod').addEventListener('change', () => { loadHeat(); this.loadHot(); });
-    this.heatTimer = setInterval(() => { loadHeat(); this.loadHot(); }, 60000);
 
-    /* áreas críticas (collision_hotspots): ranking, círculos no mapa e exportação GeoJSON/CSV */
-    const periodFrom = () => {
-      const p = $('#hmPeriod').value;
-      return p === 'all' ? 0 : p === 'today' ? new Date(new Date().setHours(0, 0, 0, 0)).getTime() : Date.now() - Number(p) * 86400000;
-    };
-    const riskTone = (s) => (s >= 70 ? 'risk-high' : s >= 40 ? 'risk-mid' : 'risk-low');
-    const riskColor = (s) => getComputedStyle(document.documentElement).getPropertyValue(s >= 70 ? '--crit-solid' : s >= 40 ? '--warn-solid' : '--primary').trim();
+    /* período e forma de visualização (cabeçalho fixo do painel) */
+    const segPick = (el, fn) => el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]');
+      if (!b) return;
+      el.querySelectorAll('[data-v]').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); });
+      fn(b.dataset.v);
+    });
+    segPick($('#mpPeriod'), (v) => { this.prefs.period = v; mapPrefs.save(this.prefs); this.fitted = false; this.loadHot(); });
+    segPick($('#mpMode'), (v) => { this.prefs.mode = v; mapPrefs.save(this.prefs); this.renderAreaLayers(); });
+
+    /* lista lateral -> mapa */
+    $('#hsList').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cell]');
+      const h = b && this.hot.find((x) => x.cellId === b.dataset.cell);
+      if (h) this.openHotspot(h);
+    });
+    $('#mpZones').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-zone-fly]');
+      if (!b || !this.m) return;
+      const bounds = this.m.zoneBounds(b.dataset.zoneFly);
+      if (bounds) this.fly(bounds);
+    });
+    $('#mpGpsInfo').addEventListener('click', () => {
+      const tip = $('#mpGpsTip');
+      tip.hidden = !tip.hidden;
+      $('#mpGpsInfo').setAttribute('aria-expanded', String(!tip.hidden));
+    });
+
     this.loadHot = async () => {
       if (!$('#hsList')) return;
-      const from = periodFrom();
+      const from = periodStart(this.prefs.period);
       for (const [id, fmt] of [['#hsGeo', 'geojson'], ['#hsCsv', 'csv']]) $(id).href = `/api/hotspots/export?format=${fmt}&from=${from}`;
-      const res = await fetch(`/api/hotspots?from=${from}&limit=200`).catch(() => null);
+      const res = await fetch(`/api/hotspots?from=${from}&limit=5000`).catch(() => null);
       const data = res?.ok ? await res.json() : null;
       if (!data || !$('#hsList')) return;
-      const list = data.hotspots;
-      $('#hsCount').textContent = list.length ? `${list.length} ${list.length === 1 ? 'área' : 'áreas'}` : '';
-      setHTML($('#hsList'), list.length ? list.slice(0, 5).map((h, i) => `<li><button type="button" class="hs-item" data-hs="${i}">
-          <span class="hs-score ${riskTone(h.riskScore)}" title="Risco de 0 a 100"><span class="num">${fmtNum(h.riskScore)}</span></span>
-          <span class="hs-body"><strong>${h.label ? esc(h.label) : `${h.eventCount} ${h.eventCount === 1 ? 'ocorrência' : 'ocorrências'}`}${h.criticalTtcCount ? ` · ${h.criticalTtcCount} crítica${h.criticalTtcCount > 1 ? 's' : ''}` : ''}</strong>
-          <span class="s">${h.avgMinDistanceCm != null ? `obstáculo a ${fmtNum(h.avgMinDistanceCm)} cm em média · ` : ''}esq. ${h.leftHits} / dir. ${h.rightHits} · ${esc(fmtAgo(h.lastSeen))}</span></span>
-        </button></li>`).join('') : '<li class="explain">Nenhuma área com ocorrências e GPS nesse período.</li>');
-      $('#hsList').querySelectorAll('[data-hs]').forEach((b) => b.addEventListener('click', () => {
-        const h = list[Number(b.dataset.hs)];
-        this.m?.map.setView([h.centerLat, h.centerLng], 19);
-      }));
-      this.hot?.remove();
-      this.hot = null;
-      if (!this.m || !$('#hsOn').checked || !list.length) return;
-      this.hot = L.layerGroup(list.map((h) => L.circle([h.centerLat, h.centerLng], {
-        radius: 12 + Math.min(h.eventCount, 20), color: riskColor(h.riskScore), weight: 2, fillOpacity: 0.25,
-      }).bindTooltip(`Risco ${fmtNum(h.riskScore)} · ${h.eventCount} ${h.eventCount === 1 ? 'ocorrência' : 'ocorrências'}`))).addTo(this.m.map);
+      this.hot = data.hotspots;
+      this.renderHotList();
+      this.renderAreaLayers();
+      if (!this.fitted && this.m && !this.m.deviceLatLng()) { this.fitted = true; this.fitAll(false); }
     };
-    $('#hsOn').addEventListener('change', () => this.loadHot());
+    this.heatTimer = setInterval(() => this.loadHot(), 60000);
     this.loadHot();
+
     /* cópia no S3: o botão só aparece no servidor da nuvem com S3_BACKUP_BUCKET */
     const s3Info = (st) => {
       if (!$('#hsS3Info')) return;
@@ -1342,11 +1446,186 @@ views.mapa = {
       clearDraft();
     });
   },
+
+  /* ---------- HUD: enquadrar / centralizar / expandir + legenda e camadas ---------- */
+  buildHud(map) {
+    const self = this;
+    const Hud = L.Control.extend({
+      onAdd() {
+        const div = L.DomUtil.create('div', 'leaflet-bar map-hud');
+        div.innerHTML = `
+          <button type="button" id="hudFit" title="Enquadrar barreiras e zonas" aria-label="Enquadrar barreiras e zonas">${HUD_ICONS.fit}</button>
+          <button type="button" id="hudCenter" title="Centralizar no dispositivo" aria-label="Centralizar no dispositivo">${HUD_ICONS.center}</button>
+          <button type="button" id="hudExpand" class="hud-expand" title="Expandir mapa" aria-label="Expandir mapa" aria-pressed="false">${HUD_ICONS.expand}</button>`;
+        L.DomEvent.disableClickPropagation(div);
+        L.DomEvent.disableScrollPropagation(div);
+        return div;
+      },
+    });
+    new Hud({ position: 'topright' }).addTo(map);
+    const Legend = L.Control.extend({
+      onAdd() {
+        const div = L.DomUtil.create('div', 'map-legend');
+        const g = HEAT_GRADIENT[themeKey()];
+        const stops = Object.entries(g).map(([k, c]) => `${c} ${Math.round(k * 100)}%`).join(', ');
+        div.innerHTML = `
+          <div class="lg-scale"><span class="lg-bar" style="background:linear-gradient(90deg, ${g[0.2]} 0%, ${stops})"></span>
+            <span class="lg-ticks" aria-hidden="true"><span>Baixo</span><span>Médio</span><span>Crítico</span></span></div>
+          <p class="lg-count" id="mpVisible">&nbsp;</p>
+          <div class="layer-pills" role="group" aria-label="Camadas do mapa">${MAP_LAYERS.map(([k, t]) =>
+            `<button type="button" data-layer="${k}" aria-pressed="${self.prefs.layers[k]}">${t}</button>`).join('')}</div>`;
+        L.DomEvent.disableClickPropagation(div);
+        L.DomEvent.disableScrollPropagation(div);
+        return div;
+      },
+    });
+    new Legend({ position: 'bottomleft' }).addTo(map);
+    const box = map.getContainer();
+    box.querySelector('#hudFit').addEventListener('click', () => this.fitAll(true));
+    box.querySelector('#hudCenter').addEventListener('click', () => {
+      const ll = this.m?.deviceLatLng();
+      if (ll) this.fly(ll, 17);
+    });
+    box.querySelector('#hudExpand').addEventListener('click', (e) => {
+      const stage = $('#mpStage');
+      const on = !stage.classList.contains('expanded');
+      stage.classList.toggle('expanded', on);
+      const b = e.currentTarget;
+      b.setAttribute('aria-pressed', String(on));
+      b.title = on ? 'Mostrar o painel lateral' : 'Expandir mapa';
+      b.setAttribute('aria-label', b.title);
+      b.innerHTML = on ? HUD_ICONS.collapse : HUD_ICONS.expand;
+      setTimeout(() => map.invalidateSize(), 50);
+    });
+    box.querySelector('.layer-pills').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-layer]');
+      if (!b) return;
+      const k = b.dataset.layer;
+      this.prefs.layers[k] = !this.prefs.layers[k];
+      b.setAttribute('aria-pressed', String(this.prefs.layers[k]));
+      mapPrefs.save(this.prefs);
+      this.applyLayerVisibility();
+    });
+  },
+
+  /* ---------- camadas ---------- */
+  applyLayerVisibility() {
+    if (!this.m) return;
+    this.m.setZonesVisible(this.prefs.layers.zones);
+    this.m.setTrailVisible(this.prefs.layers.trail);
+    this.renderAreaLayers();
+  },
+  renderAreaLayers() {
+    const map = this.m?.map;
+    if (!map) return;
+    for (const k of ['heat', 'grid', 'top']) { this.layers[k]?.remove(); this.layers[k] = null; }
+    const list = this.hot ?? [];
+    const { mode, layers } = this.prefs;
+    if (layers.heat && mode !== 'grid' && list.length && typeof L.heatLayer === 'function') {
+      const t = themeKey();
+      /* maxZoom: 0 tira a atenuação por zoom do leaflet.heat: o calor não some ao afastar */
+      this.layers.heat = L.heatLayer(list.map((h) => [h.centerLat, h.centerLng, heatWeight(h.riskScore)]), {
+        ...heatSize(map.getZoom()), maxZoom: 0, max: 1, minOpacity: HEAT_MIN_OPACITY[t], gradient: HEAT_GRADIENT[t],
+      }).addTo(map);
+    }
+    if (layers.heat && mode !== 'heat' && list.length) {
+      this.layers.grid = L.layerGroup(list.map((h) => L.circle([h.centerLat, h.centerLng], {
+        radius: 9, color: riskColor(h.riskScore), weight: 1.5, fillOpacity: 0.35, bubblingMouseEvents: false,
+      }).on('click', () => this.openHotspot(h, { fly: false })))).addTo(map);
+    }
+    if (layers.top && list.length) {
+      const top = [...list].sort((a, b) => b.riskScore - a.riskScore).filter((h, i) => i < 5 || h.riskScore >= 70).slice(0, 8);
+      this.layers.top = L.layerGroup(top.map((h) => L.marker([h.centerLat, h.centerLng], {
+        icon: L.divIcon({ className: 'crit-marker', html: `<span class="crit-pin ${riskTone(h.riskScore)}">${fmtNum(h.riskScore)}</span>`, iconSize: [34, 34], iconAnchor: [17, 17] }),
+        title: `Risco ${fmtNum(h.riskScore)}, ${h.eventCount} ocorrências`, alt: `Área crítica com risco ${fmtNum(h.riskScore)}`, riseOnHover: true, keyboard: true,
+      }).on('click', () => this.openHotspot(h, { fly: false })))).addTo(map);
+    }
+    this.updateVisibleCount();
+  },
+  updateVisibleCount() {
+    const el = $('#mpVisible');
+    const map = this.m?.map;
+    if (!el || !map) return;
+    const b = map.getBounds();
+    const n = (this.hot ?? []).filter((h) => b.contains([h.centerLat, h.centerLng])).length;
+    el.textContent = this.hot?.length ? `${n} de ${this.hot.length} ${this.hot.length === 1 ? 'área' : 'áreas'} no enquadramento` : 'Nenhuma área nesse período';
+  },
+
+  expanded: () => Boolean($('#mpStage')?.classList.contains('expanded')),
+  /* ---------- navegação ---------- */
+  fly(target, zoom) {
+    const map = this.m?.map;
+    if (!map) return;
+    const anim = !reduceMotion();
+    const desktop = innerWidth > 860 && !$('#mpStage')?.classList.contains('expanded');
+    const pad = { paddingTopLeft: [48, 96], paddingBottomRight: [desktop ? 420 : 48, 120], maxZoom: 18 };
+    if (target instanceof L.LatLngBounds) { if (anim) map.flyToBounds(target, { ...pad, duration: 0.8 }); else map.fitBounds(target, pad); return; }
+    if (anim) map.flyTo(target, zoom, { duration: 0.8 }); else map.setView(target, zoom);
+  },
+  fitAll(animate) {
+    const map = this.m?.map;
+    if (!map) return;
+    let b = null;
+    for (const h of this.hot ?? []) b = b ? b.extend([h.centerLat, h.centerLng]) : L.latLngBounds([[h.centerLat, h.centerLng], [h.centerLat, h.centerLng]]);
+    if (this.prefs.layers.zones) for (const zb of this.m.zonesBounds()) b = b ? b.extend(zb) : L.latLngBounds(zb.getSouthWest(), zb.getNorthEast());
+    const ll = this.m.deviceLatLng();
+    if (ll) b = b ? b.extend(ll) : L.latLngBounds([ll, ll]);
+    if (!b) { const z0 = (state.config.safeZones ?? [])[0]; if (z0) map.setView([z0.lat, z0.lon], 16); return; }
+    if (animate) this.fly(b);
+    else {
+      const desktop = innerWidth > 860;
+      map.fitBounds(b, { paddingTopLeft: [48, 96], paddingBottomRight: [desktop ? 420 : 48, 120], maxZoom: 17 });
+    }
+  },
+  openHotspot(h, { fly = true } = {}) {
+    const map = this.m?.map;
+    if (!map) return;
+    this.activeCell = h.cellId;
+    this.renderHotList();
+    const ll = L.latLng(h.centerLat, h.centerLng);
+    const show = () => {
+      this.ring?.remove();
+      this.ring = L.circleMarker(ll, { radius: 30, color: riskColor(h.riskScore), weight: 3, fill: false, interactive: false, className: 'focus-ring' }).addTo(map);
+      clearTimeout(this.ringTimer);
+      this.ringTimer = setTimeout(() => { this.ring?.remove(); this.ring = null; }, 2600);
+      /* margens do auto-pan: o popup nunca fica sob o painel lateral (desktop) nem sob zoom/HUD (celular) */
+      const mobile = innerWidth <= 860;
+      L.popup({ className: 'hs-popup', maxWidth: mobile ? 280 : 300, minWidth: 220, offset: [0, -16],
+        autoPanPaddingTopLeft: [16, mobile ? 16 : 90], autoPanPaddingBottomRight: [mobile ? 64 : (this.expanded() ? 24 : 410), 24] })
+        .setLatLng(ll).setContent(hotspotPopup(h)).openOn(map);
+    };
+    if (fly && (map.getZoom() < 17 || !map.getBounds().pad(-0.2).contains(ll))) {
+      map.once('moveend', show);
+      this.fly(ll, 18);
+    } else show();
+  },
+
+  /* ---------- painel lateral ---------- */
+  renderHotList() {
+    const list = this.hot ?? [];
+    const crit = list.filter((h) => h.riskScore >= 70).length;
+    $('#hsCount').textContent = list.length ? `${list.length}` : '';
+    $('#mpSum').innerHTML = list.length
+      ? `<b class="num">${fmtNum(list.length)}</b> ${list.length === 1 ? 'área mapeada' : 'áreas mapeadas'} · <b class="num">${fmtNum(crit)}</b> ${crit === 1 ? 'crítica' : 'críticas'}`
+      : 'Nenhuma área mapeada nesse período';
+    setHTML($('#hsList'), list.length ? list.slice(0, 5).map((h) => `<li><button type="button" class="hs-item${h.cellId === this.activeCell ? ' on' : ''}" data-cell="${esc(h.cellId)}" aria-pressed="${h.cellId === this.activeCell}">
+        <span class="hs-score ${riskTone(h.riskScore)}" title="Risco de 0 a 100"><span class="num">${fmtNum(h.riskScore)}</span></span>
+        <span class="hs-body"><strong>${h.label ? esc(h.label) : `${h.eventCount} ${h.eventCount === 1 ? 'ocorrência' : 'ocorrências'}`}${h.criticalTtcCount ? ` · ${h.criticalTtcCount} crítica${h.criticalTtcCount > 1 ? 's' : ''}` : ''}</strong>
+        <span class="s">${h.avgMinDistanceCm != null ? `obstáculo a ${fmtNum(h.avgMinDistanceCm)} cm em média · ` : ''}esq. ${h.leftHits} / dir. ${h.rightHits} · ${esc(fmtAgo(h.lastSeen))}</span></span>
+      </button></li>`).join('') : '<li class="explain">Nenhuma área com ocorrências e GPS nesse período.</li>');
+  },
+
   refresh() {
     const d = current();
     const loc = d?.latest?.location;
     const has = loc && loc.lat != null;
-    $('#mpEmpty').hidden = !!has;
+    $('#mpGps').hidden = !!has || !!indoorOf(d);
+    const hc = this.m?.map.getContainer().querySelector('#hudCenter');
+    if (hc) {
+      hc.disabled = !has;
+      hc.title = has ? 'Centralizar no dispositivo' : 'Centralizar no dispositivo (sem sinal do GPS ainda)';
+      hc.setAttribute('aria-label', hc.title);
+    }
     $('#mpSub').textContent = d ? deviceName(d) : '';
     const z = zoneOf(loc);
     const ind = indoorOf(d);
@@ -1360,15 +1639,15 @@ views.mapa = {
       <p class="where-title">${esc(deviceName(d))} ${z ? `está em ${esc(z.name)}` : 'está fora das zonas'}</p>
       <div class="coords"><div>Latitude<b>${fmtNum(loc.lat, 5)}</b></div><div>Longitude<b>${fmtNum(loc.lon, 5)}</b></div><div>Satélites<b>${loc.sats ?? '—'}</b></div></div>
       <p class="explain">Atualizado ${esc(fmtAgo(loc.ts))}${loc.accuracyM != null ? `, precisão de <span class="num">${fmtNum(loc.accuracyM)} m</span>` : ''}.</p>`
-      : '<div class="where"><i></i>Sem posição</div><p class="explain">Assim que o GPS tiver sinal, a posição e o trajeto aparecem no mapa.</p>');
+      : '<div class="where"><i></i>Sem posição</div><p class="explain">Assim que o GPS tiver sinal, a posição e o trajeto aparecem no mapa. O histórico de áreas críticas e as zonas continuam visíveis.</p>');
     const zones = state.config.safeZones ?? [];
     $('#mpZoneCount').textContent = zones.length;
     $('#wpCount').textContent = (state.config.wifiPlaces ?? []).length;
-    setHTML($('#mpZones'), zones.length ? zones.map((zz) => zz.type === 'dynamic'
+    setHTML($('#mpZones'), zones.length ? zones.map((zz, i) => zz.type === 'dynamic'
       ? `<li><span class="zone-ring dynamic" aria-hidden="true"></span>
-      <div><strong>Âncora rápida</strong><div class="s">Raio de <span class="num">${fmtNum(zz.radiusM)} m</span>, expira em <span class="num">${fmtLeft((zz.expiresAt ?? 0) - Date.now())}</span></div></div></li>`
+      <button type="button" class="zone-fly" data-zone-fly="${esc(zz.id ?? `i${i}`)}"><strong>Âncora rápida</strong><span class="s">Raio de <span class="num">${fmtNum(zz.radiusM)} m</span>, expira em <span class="num">${fmtLeft((zz.expiresAt ?? 0) - Date.now())}</span></span></button></li>`
       : `<li><span class="zone-ring" aria-hidden="true"></span>
-      <div><strong>${esc(zz.name)}</strong><div class="s">Raio de <span class="num">${fmtNum(zz.radiusM)} m</span>, avisa ao sair</div></div>
+      <button type="button" class="zone-fly" data-zone-fly="${esc(zz.id ?? `i${i}`)}" aria-label="Ver a zona ${esc(zz.name)} no mapa"><strong>${esc(zz.name)}</strong><span class="s">Raio de <span class="num">${fmtNum(zz.radiusM)} m</span>, avisa ao sair</span></button>
       ${zz.id ? `<button class="quiet danger-text" type="button" data-zone-del="${esc(zz.id)}" data-name="${esc(zz.name)}">Remover</button>` : ''}</li>`).join('')
       : '<li class="s">Nenhuma zona ainda. Clique no mapa para criar a primeira.</li>');
 
@@ -1399,7 +1678,25 @@ views.mapa = {
     $('#zHere').hidden = !has;
     if (has) this.m?.update(loc, state.track.get(state.selected));
   },
-  unmount() { clearInterval(this.heatTimer); this.heat = null; this.hot = null; this.loadHot = null; this.m?.destroy(); this.m = null; this.preview = null; this.apsKey = null; },
+  unmount() {
+    clearInterval(this.heatTimer);
+    clearTimeout(this.ringTimer);
+    this.layers = { heat: null, grid: null, top: null };
+    this.ring = null;
+    this.loadHot = null;
+    this.m?.destroy();
+    this.m = null;
+    this.preview = null;
+    this.apsKey = null;
+  },
+};
+
+/* ícones do HUD do mapa (traço, sem preenchimento) */
+const HUD_ICONS = {
+  fit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="2.5"/></svg>',
+  center: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
+  expand: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>',
+  collapse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>',
 };
 
 /* ---------------- Movimento ---------------- */
