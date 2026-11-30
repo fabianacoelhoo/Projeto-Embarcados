@@ -62,6 +62,18 @@ export function createHotspots(db) {
     setScore: raw.prepare('UPDATE collision_hotspots SET risk_score = ? WHERE cell_id = ?'),
     all: raw.prepare('SELECT * FROM collision_hotspots WHERE last_seen >= ? AND first_seen <= ?'),
     count: raw.prepare('SELECT COUNT(*) AS n FROM collision_hotspots'),
+    /* cópia vinda da ponte local -> nuvem: fica a versão da célula com mais ocorrências */
+    merge: raw.prepare(`INSERT INTO collision_hotspots(cell_id, center_lat, center_lng, event_count, critical_ttc_count,
+        avg_min_distance_cm, distance_samples, left_hits, right_hits, risk_score, first_seen, last_seen, label)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(cell_id) DO UPDATE SET
+        event_count = excluded.event_count, critical_ttc_count = excluded.critical_ttc_count,
+        avg_min_distance_cm = excluded.avg_min_distance_cm, distance_samples = excluded.distance_samples,
+        left_hits = excluded.left_hits, right_hits = excluded.right_hits, risk_score = excluded.risk_score,
+        first_seen = MIN(collision_hotspots.first_seen, excluded.first_seen),
+        last_seen = MAX(collision_hotspots.last_seen, excluded.last_seen),
+        label = COALESCE(excluded.label, collision_hotspots.label)
+      WHERE excluded.event_count > collision_hotspots.event_count`),
   };
 
   /* uma ocorrência com posição -> célula atualizada de forma atômica (contagens + score) */
@@ -93,7 +105,33 @@ export function createHotspots(db) {
   }
 
   const count = () => Number(q.count.get().n);
-  return { record, list, count };
+
+  /* recebe a lista exportada por outro servidor (list()) e devolve quantas células mudaram */
+  function mergeSnapshot(items, now = Date.now()) {
+    if (!Array.isArray(items)) return 0;
+    let changed = 0;
+    raw.exec('BEGIN IMMEDIATE');
+    try {
+      for (const h of items.slice(0, 5000)) {
+        const cell = String(h?.cellId ?? '');
+        if (!/^[0-9b-hjkmnp-z]{4,12}$/.test(cell) || !(Number(h.eventCount) > 0)) continue;
+        const c = decodeGeohash(cell); /* o centro vem do próprio geohash, não do que chegou */
+        const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+        const avg = h.avgMinDistanceCm == null || !Number.isFinite(Number(h.avgMinDistanceCm)) ? null : Number(h.avgMinDistanceCm);
+        const first = n(h.firstSeen) || now, last = n(h.lastSeen) || now;
+        const row = { eventCount: n(h.eventCount), criticalTtcCount: n(h.criticalTtcCount), avgMinDistanceCm: avg, lastSeen: last };
+        const r = q.merge.run(cell, c.lat, c.lon, row.eventCount, row.criticalTtcCount, avg, avg == null ? 0 : row.eventCount,
+          n(h.leftHits), n(h.rightHits), riskScore(row, now), first, last, h.label == null ? null : String(h.label).slice(0, 80));
+        changed += Number(r.changes ?? 0);
+      }
+      raw.exec('COMMIT');
+    } catch (err) {
+      raw.exec('ROLLBACK');
+      throw err;
+    }
+    return changed;
+  }
+  return { record, list, count, mergeSnapshot };
 }
 
 /* posição da ocorrência: a do próprio evento, ou a do GPS mais próxima no tempo (±5 s) */

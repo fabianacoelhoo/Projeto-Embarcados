@@ -20,6 +20,12 @@ async function createBroker() {
   return aedesModule.default();
 }
 
+/* mensagens da ponte local -> nuvem que não são de uma placa (ex.: echomap/_bridge/hotspots) */
+const BRIDGE_ID = '_bridge';
+export const isBridgeClient = (id) => /^echomap-ponte-[0-9a-f]{8}$/i.test(id ?? '');
+
+/* Devolve { status(), handleStream(stream) }: handleStream liga um WebSocket (wss://host/mqtt) ao
+   broker embutido, para a ponte e clientes atrás de firewall que bloqueia a porta 1883. */
 export async function startMqtt(hub, cfg) {
   const prefix = cfg.topicPrefix;
 
@@ -50,10 +56,17 @@ export async function startMqtt(hub, cfg) {
       socket.setNoDelay(true);
       broker.handle(socket);
     });
-    server.listen(cfg.port, '0.0.0.0', () => {
-      console.log(`[MQTT] Broker embutido ouvindo em 0.0.0.0:${cfg.port}`);
+    /* "::" atende IPv4 e IPv6 na mesma porta; sem IPv6 na máquina, volta para 0.0.0.0 */
+    let listening = null;
+    server.on('listening', () => {
+      listening = server.address().address;
+      console.log(`[MQTT] Broker embutido ouvindo em ${listening === '::' ? '[::] (IPv4 + IPv6)' : listening}:${cfg.port}${cfg.websocket !== false ? ' e em /mqtt (WebSocket)' : ''}`);
     });
-    server.on('error', (err) => console.error(`[MQTT] Erro no broker: ${err.message}`));
+    server.on('error', (err) => {
+      if (listening == null && server.address() == null && ['EAFNOSUPPORT', 'EADDRNOTAVAIL'].includes(err.code)) return server.listen(cfg.port, '0.0.0.0');
+      console.error(`[MQTT] Erro no broker: ${err.message}`);
+    });
+    server.listen(cfg.port, cfg.host ?? '::');
 
     /* o firmware usa clientId "echomap-<id>-XXXXXX": quando a ultima conexao de uma placa cai,
        ela fica offline na hora, sem esperar o tempo limite (a contagem cobre reconexao rapida) */
@@ -75,6 +88,10 @@ export async function startMqtt(hub, cfg) {
     broker.on('publish', (packet, client) => {
       if (!client || packet.topic.startsWith('$SYS') || packet.topic.endsWith('/cmd')) return;
       const { deviceId, channel } = parseTopic(packet.topic, prefix);
+      if (deviceId === BRIDGE_ID) {
+        if (isBridgeClient(client.id)) hub.emit('bridge', { channel, payload: packet.payload, clientId: client.id });
+        return;
+      }
       hub.ingest({ deviceId, channel, payload: packet.payload, source: 'mqtt' });
     });
 
@@ -82,7 +99,19 @@ export async function startMqtt(hub, cfg) {
       broker.publish({ topic: `${prefix}/${deviceId}/cmd`, payload: Buffer.from(JSON.stringify(command)), qos: 0, retain: false }, () => {});
       return (links.get(deviceId) ?? 0) > 0; /* a placa estava conectada ao broker? */
     });
-    return;
+    return {
+      handleStream: cfg.websocket !== false ? (stream) => broker.handle(stream) : null,
+      status: () => ({
+        mode: 'embedded',
+        listening: listening != null,
+        port: cfg.port,
+        auth: Boolean(cfg.username),
+        websocket: cfg.websocket !== false,
+        clients: broker.connectedClients ?? null,
+        devicesConnected: [...links.values()].filter((n) => n > 0).length,
+        bridgeConnected: [...(broker.clients ? Object.keys(broker.clients) : [])].some(isBridgeClient),
+      }),
+    };
   }
 
   if (cfg.externalUrl) {
@@ -98,8 +127,11 @@ export async function startMqtt(hub, cfg) {
     client.on('message', (topic, payload) => {
       if (topic.endsWith('/cmd')) return;
       const { deviceId, channel } = parseTopic(topic, prefix);
+      if (deviceId === BRIDGE_ID) { hub.emit('bridge', { channel, payload }); return; }
       hub.ingest({ deviceId, channel, payload, source: 'mqtt' });
     });
     hub.commandSenders.push((deviceId, command) => client.publish(`${prefix}/${deviceId}/cmd`, JSON.stringify(command)));
+    return { handleStream: null, status: () => ({ mode: 'external', listening: client.connected, url: cfg.externalUrl.replace(/\/\/[^@/]*@/, '//') }) };
   }
+  return { handleStream: null, status: () => ({ mode: 'off', listening: false }) };
 }

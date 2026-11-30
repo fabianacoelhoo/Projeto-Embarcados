@@ -5,6 +5,7 @@
 | Arquitetura e fluxo de comunicação | nesta página e [`img/arquitetura.svg`](img/arquitetura.svg) (gerada por [`img/gerar_arquitetura.py`](img/gerar_arquitetura.py)) |
 | Protocolo completo (MQTT, Serial, comandos e ocorrências), validado por teste | [`protocol.md`](protocol.md) |
 | Contrato MQTT (tópicos e payloads) | nesta página |
+| Capturas das telas do painel (simulador + dados de demonstração) | [`img/telas/`](img/telas/) e o [README principal](../README.md#as-telas-do-painel) |
 | Protótipo do front-end (app dos responsáveis) | [`prototipo/`](prototipo/) |
 | Fotos do GPS e do acelerômetro | [`componentes/`](componentes/) |
 | Planejamento até a entrega final | [`planejamento.md`](planejamento.md) |

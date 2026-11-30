@@ -1,6 +1,12 @@
 # Texto: LF dentro do repositorio, fim de linha nativo na copia de trabalho (CRLF no Windows).
 * text=auto
 
+# Scripts e arquivos que rodam no Linux (EC2/Docker) ficam sempre com LF
+*.sh text eol=lf
+Dockerfile text eol=lf
+Caddyfile text eol=lf
+deploy/** text eol=lf
+
 # Binarios
 *.png binary
 *.jpg binary

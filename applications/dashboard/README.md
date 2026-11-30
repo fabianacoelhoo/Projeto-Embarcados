@@ -2,7 +2,7 @@
 
 Recebe os dados do nó principal EchoMap (ESP32) via **MQTT** (Wi-Fi) ou **Serial** (USB), guarda o histórico em SQLite e mostra tudo em tempo real num painel web para os responsáveis.
 
-O painel segue o protótipo de 7 telas (`docs/prototipo/`): **Início** (cada dependente com a figura do eco, equilíbrio, local e pendências; ao lado, o último local com coordenadas e as ocorrências recentes), **Ao vivo** (figura do eco, distância de cada lado com a aproximação estimada pelo painel em cm/s e o tempo até o contato, intensidade de cada motor de vibração, equilíbrio, aceleração, gráfico e "Vibrar para localizar"), **Ocorrências** (resumo por categoria e linha do tempo por dia, separando críticas, aproximações e descartadas no "Estou bem"; 50 por vez, com "Mostrar mais"; o filtro fica na URL, ex.: `#/ocorrencias/aproximacao`, `criticas`, `descartadas`, `pendentes` ou `todas`) com **detalhe do alerta** (leituras no momento e linha do tempo), **Mapa** (o mapa ocupa a área útil inteira; posição, zonas seguras, âncora rápida, mapa de calor e locais por Wi-Fi ficam em painéis flutuantes), **Movimento** (equilíbrio, eixos do MPU-6050 e aceleração) e **Dispositivo** (conexão, Wi-Fi com QR Code, energia, calibração assistida de 30 s, teste dos sensores, os 7 avisos da linguagem háptica com um botão "Tocar" cada, nome e dados deste painel). No computador a navegação fica na lateral; no celular, em abas embaixo.
+O painel segue o protótipo de 7 telas (`docs/prototipo/`): **Início** (cada dependente com a figura do eco, equilíbrio, local e pendências; ao lado, o último local com coordenadas e as ocorrências recentes), **Ao vivo** (figura do eco, distância de cada lado com a aproximação estimada pelo painel em cm/s e o tempo até o contato, intensidade de cada motor de vibração, equilíbrio, aceleração, gráfico e "Vibrar para localizar"), **Ocorrências** (resumo por categoria e linha do tempo por dia, separando críticas, aproximações e descartadas no "Estou bem"; 50 por vez, com "Mostrar mais"; o filtro fica na URL, ex.: `#/ocorrencias/aproximacao`, `criticas`, `descartadas`, `pendentes` ou `todas`) com **detalhe do alerta** (leituras no momento e linha do tempo), **Mapa** (mapa de calor contínuo pesado pelo risco de cada trecho, marcadores só nos pontos críticos — os 5 maiores e todos com risco ≥ 70 — e seletor Mapa de calor / Pontos críticos / Ambos; período 24 h, 7 dias, 30 dias ou Tudo, que vale para o mapa, a lista e as exportações; botões Enquadrar barreiras, Centralizar no dispositivo e Expandir mapa; legenda térmica com as camadas Calor, Críticos, Zonas e Trajeto lembradas no navegador; clicar numa área ou zona leva o mapa até ela e abre um resumo com risco, ocorrências, críticas, distância média e lado esquerdo/direito; sem GPS aparece só um aviso flutuante, e o histórico continua visível. Base CARTO escura ou clara conforme o tema quando há `CARTO_BASEMAPS_KEY` no `.env` (chave gratuita em carto.com/basemaps/apikey); sem a chave, ou se a CARTO falhar, usa o OpenStreetMap, escurecido por filtro no tema escuro), **Movimento** (equilíbrio, eixos do MPU-6050 e aceleração) e **Dispositivo** (conexão, Wi-Fi com QR Code, energia, calibração assistida de 30 s, teste dos sensores, os 7 avisos da linguagem háptica com um botão "Tocar" cada, nome e dados deste painel). No computador a navegação fica na lateral; no celular, em abas embaixo.
 
 **Barra de status** (fixa no topo, em todas as telas): dispositivo selecionado, canal ativo (Wi-Fi/MQTT, USB ou offline), latência em ms, modo de energia (Ativo/Economia), fonte da localização (GPS com satélites ou ambiente interno por Wi-Fi) e a última leitura; o botão ao lado troca entre tema claro e escuro. No celular os valores aparecem abreviados.
 
@@ -28,17 +28,43 @@ npm run simulate:all -- --discover   # acha o servidor pelo anúncio na rede, co
 
 O simulador responde a ping, "vibrar para localizar", portal, rede Wi-Fi, teste dos sensores e troca de servidor, e gera os eventos como o firmware 1.5: `NEAR_MISS` pelo mesmo detector de TTC (`tools/ttc.mjs`, cópia do `ttc_detector.h`) e queda/batida só depois dos 5 s do pré-alerta, às vezes cancelada (`DISMISSED`). `--cancelar 0.5` muda a fração cancelada (padrão 0,4). `--economia` alterna 40 s ativo / 40 s em economia de energia. `--interno` desliga o GPS e manda a assinatura de Wi-Fi (a rede `EC:08:6B:12:34:56`) a cada 30 s; `--ancora` faz os "2 cliques" 10 s depois de conectar. Também responde aos comandos `haptic` e de calibração (progresso a cada 1 s e resultado no fim). A posição simulada fica em volta da zona Casa.
 
-### Abrir em outro aparelho (senha do painel)
+### Usuários, papéis e acesso ao painel
 
-No próprio computador (`localhost`) o painel abre direto. Em outro aparelho da rede (`http://<IP-do-PC>:3000`, celular ou outro PC) ele mostra a tela **Entrar no painel** e pede a senha:
+No próprio computador (`localhost`) o painel abre direto, como **administrador**. Em outro aparelho (`http://<IP-do-PC>:3000`, celular, outro PC ou a EC2) ele mostra **Entrar no painel** e pede **usuário e senha**.
 
-- sem `.env`, ela é gerada na primeira vez (8 letras e números, ex.: `k7mq-3xpa`), fica em `data/auth.json` (fora do Git) e aparece no terminal (linha `[SENHA]`) e em **Dispositivo → Este painel**, só no próprio computador; a senha gerada não diferencia maiúsculas;
-- para escolher a sua, preencha `DASHBOARD_PASS` (e, se quiser, `DASHBOARD_USER`) no `.env` (ou `auth.password` no `config.json`); essa senha diferencia maiúsculas e nunca é impressa no terminal; trocar a senha desconecta os aparelhos que já tinham entrado;
-- a senha é guardada como hash scrypt e comparada em tempo constante; `DASHBOARD_TRUST_LOCALHOST=0` pede login também no próprio PC;
-- a sessão dura 30 dias (cookie `HttpOnly`); depois de 5 senhas erradas, aquele aparelho espera 30 s;
-- `"auth": { "enabled": false }` desliga a senha (por exemplo, numa rede só sua).
+**Primeiro administrador (sem risco de ficar trancado do lado de fora)**
+- Na primeira vez que o servidor sobe com a tabela `users` vazia, ele cria um usuário `admin` com `DASHBOARD_USER` e `DASHBOARD_PASS` do `.env` (ou `auth.user`/`auth.password` do `config.json`). Sem `DASHBOARD_USER`, o nome é `admin`. Na EC2, o `setup-ec2.sh` já gera esses dois valores, então o login que já funcionava continua funcionando depois de atualizar o container.
+- Sem `DASHBOARD_PASS`, o painel usa a senha que já tinha gerado antes em `data/auth.json`, fora do Git (instalações antigas continuam entrando), ou gera uma nova. Essa senha aparece só no terminal (linha `[SENHA]`) e em **Dispositivo → Este painel** no próprio computador, e é preciso trocá-la no primeiro acesso.
+- Depois disso, quem manda é o banco: mudar o `.env` não troca a senha de quem já existe.
+- **Esqueceu a senha do admin?** Coloque `DASHBOARD_RESET_ADMIN=1` no `.env` e reinicie: a senha do `DASHBOARD_PASS` volta a valer para `DASHBOARD_USER` (ou `admin`), que volta a ser admin ativo. Depois apague a linha.
 
-O broker MQTT também foi fechado: só o próprio servidor publica em `echomap/<id>/cmd`. Um cliente qualquer da rede que tente mandar um comando para a placa é desconectado. Com `MQTT_USER` e `MQTT_PASS` no `.env`, o broker só aceita quem tiver essas credenciais (a placa recebe as mesmas em `secrets.h`, e o simulador lê o `.env` sozinho).
+**Papéis**
+- `admin`: tudo. Gerencia usuários e o acesso, troca o Wi-Fi da placa, calibra, testa motores e e-mail, edita zonas e locais por Wi-Fi, reconhece ocorrências e limpa dados.
+- `viewer` (**Visualizador**, para acompanhantes e avaliadores): vê Início, Ao vivo, Ocorrências, Mapa, Movimento e o estado em Dispositivo, e muda só o próprio nome, e-mail e senha. Botões e formulários de configuração não aparecem para ele. Qualquer chamada de escrita ou de hardware responde `403`.
+
+**Conta e acesso** (menu do usuário, no canto superior direito)
+- **Meu perfil**: nome de exibição e e-mail.
+- **Alterar senha**: com a senha atual, mínimo de 8 caracteres. Os outros aparelhos da conta saem; este continua.
+- **Sessões ativas**: aparelho e navegador, IP e último acesso, com "Encerrar" para uma sessão ou para todas as outras.
+- **Usuários** (só admin):
+  - criar usuário: nome de usuário de 3 a 32 caracteres, senha inicial e, por padrão, "Exigir troca de senha no 1º acesso";
+  - editar nome, e-mail, papel e ativo;
+  - redefinir senha: a pessoa sai de todos os aparelhos na hora;
+  - excluir usuário.
+  - Ninguém exclui ou desativa a própria conta, e o último admin ativo não pode ser excluído, desativado nem rebaixado. O servidor também barra isso, com `400`.
+- **Acesso ao painel** (só admin):
+  - duração da sessão: 1 h, 8 h, 24 h (padrão) ou 7 dias;
+  - **Modo demonstração**: as telas de monitoramento abrem sem login, mas comandos, zonas, e-mail, usuários e configurações continuam exigindo administrador;
+  - bloqueio por senha errada, por aparelho e por usuário: 5 tentativas e 5 min por padrão, com resposta `429` e o tempo que falta.
+
+**Como fica guardado**
+- Senhas: só o hash `crypto.scryptSync` com sal aleatório por usuário, comparado com `timingSafeEqual`. Não usa `bcrypt`, então nada precisa ser compilado no Docker Alpine. Hash e sal nunca aparecem na API nem no log.
+- Sessões: tabela `user_sessions`, com o SHA-256 do token do cookie `HttpOnly` (`Secure` atrás do Caddy).
+- Desativar um usuário, redefinir a senha dele ou excluí-lo encerra as sessões na hora.
+- `DASHBOARD_TRUST_LOCALHOST=0` pede login também no próprio PC. Atrás do Caddy (`TRUST_PROXY=1`) ninguém é tratado como "o próprio computador".
+- `"auth": { "enabled": false }` no `config.json` desliga o login (por exemplo, numa rede só sua).
+
+O broker MQTT também foi fechado: só o próprio servidor publica em `echomap/<id>/cmd`. Um cliente qualquer da rede que tente mandar um comando para a placa é desconectado. Com `MQTT_USER` e `MQTT_PASS` no `.env`, o broker só aceita quem tiver essas credenciais; a placa recebe as mesmas em `secrets.h`, e o simulador lê o `.env` sozinho.
 
 ### Variáveis do `.env`
 
@@ -46,7 +72,8 @@ Copie `.env.example` para `.env` (fica fora do Git). Tudo é opcional.
 
 | Variável | Para quê |
 |---|---|
-| `DASHBOARD_USER`, `DASHBOARD_PASS` | login do painel em outro aparelho |
+| `DASHBOARD_USER`, `DASHBOARD_PASS` | primeiro administrador (criado só com o banco vazio) |
+| `DASHBOARD_RESET_ADMIN` | `1` aplica de novo o `DASHBOARD_PASS` ao admin ao reiniciar (recuperação; apague depois) |
 | `SESSION_SECRET` | segredo que assina o cookie de sessão |
 | `DASHBOARD_TRUST_LOCALHOST` | `0` pede login também no próprio PC |
 | `MQTT_USER`, `MQTT_PASS` | autenticação no broker MQTT embutido (ou no externo, com `MQTT_URL`) |
@@ -55,7 +82,7 @@ Copie `.env.example` para `.env` (fica fora do Git). Tudo é opcional.
 
 ### Alertas por e-mail
 
-Disparam para queda confirmada (`FALL` depois dos 5 s do "Estou bem"), `SOS`/`IMPACT` e `GEOFENCE_EXIT`; nunca para alerta descartado nem para quase colisão. Um e-mail por dispositivo e tipo a cada `EMAIL_COOLDOWN_S` (180 s), em fila assíncrona com novas tentativas após 5 s e 30 s; cada envio, falha ou bloqueio fica em `alert_notifications`.
+Disparam para queda confirmada (`FALL` depois dos 5 s do "Estou bem"), batida forte confirmada (`IMPACT`), pedido de ajuda (`CRASH`/`SOS`) e `GEOFENCE_EXIT`; nunca para alerta descartado nem para quase colisão. Um e-mail por dispositivo e tipo a cada `EMAIL_COOLDOWN_S` (180 s), em fila assíncrona com novas tentativas após 5 s e 30 s; cada envio, falha ou bloqueio fica em `alert_notifications`.
 
 Gmail, por exemplo (precisa de verificação em duas etapas e uma senha de app em myaccount.google.com/apppasswords):
 
@@ -65,7 +92,7 @@ EMAIL_PROVIDER=smtp
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=465
 SMTP_USER=voce@gmail.com
-SMTP_PASS=abcdefghijklmnop
+SMTP_PASS=abcdefghijklmnop   # com ou sem os espaços que o Google mostra
 EMAIL_FROM=voce@gmail.com
 ALERT_EMAIL_TO=responsavel@exemplo.com
 ```
@@ -147,7 +174,9 @@ Se a placa estiver no USB e no Wi-Fi ao mesmo tempo, o servidor usa as leituras 
 - `GET /api/wifi-places`, `POST /api/wifi-places` com `{"name":"Casa","bssid":"EC:08:6B:12:34:56","minRssi":-75,"lat":-8.109656,"lng":-34.906301,"isSafeZone":true}` e `DELETE /api/wifi-places/:id`; cada mudança vai para o WebSocket como `wifiPlaces`
 - `POST /api/devices/:id/command` com `{"cmd":"wifi_scan"}`: varredura de Wi-Fi agora (firmware 1.8)
 - `GET /api/zones`, `POST /api/zones` com `{"name":"Escola","lat":-8.11,"lon":-34.9,"radiusM":200}`, `PATCH /api/zones/:id` e `DELETE /api/zones/:id`; cada mudança vai para o WebSocket como `zones`
-- `GET /api/login-info` (`{"userRequired":true|false}`, sem login), `POST /api/login` com `{"password":"..."}` (e `"user"` quando `DASHBOARD_USER` estiver definido) e `POST /api/logout` (só importam fora do localhost; sem sessão, a API responde 401 e as páginas levam para `/login.html`)
+- `POST /api/login` com `{"user":"...","password":"..."}` (`429` com `Retry-After` depois de muitas tentativas), `POST /api/logout`, `GET /api/login-info` (`{"demo":true|false}`); sem sessão a API responde `401` e as páginas levam para `/login.html`
+- Conta própria (qualquer usuário logado): `GET /api/auth/me`, `PATCH /api/auth/me` com `{"display_name","email"}`, `POST /api/auth/change-password` com `{"currentPassword","newPassword"}`, `GET /api/auth/sessions`, `DELETE /api/auth/sessions/:id`, `POST /api/auth/logout-all`
+- Administração (só admin; visualizador recebe `403`): `GET /api/users`, `POST /api/users` com `{"username","display_name","email","password","role":"admin|viewer","must_change_password"}`, `PATCH /api/users/:id` com `{"display_name","email","role","is_active"}`, `POST /api/users/:id/reset-password` com `{"password","must_change_password"}`, `DELETE /api/users/:id`, `GET`/`PATCH /api/auth/settings` com `{"session_ttl_hours":1|8|24|168,"allow_public_readonly","max_login_attempts","lockout_minutes"}`
 - `GET /api/serial` (estado do cabo: `searching`, `choose`, `connecting`, `connected`, `busy`, `paused`, portas encontradas), `POST /api/serial/connect` com `{"path":"COM5"}`, `POST /api/serial/auto` (volta à detecção automática), `POST /api/serial/release` com `{"minutes":3}` (solta a porta para gravar)
 - `GET /api/host-wifi`: rede Wi-Fi deste computador (`ssid`, `channel`, `band` `2.4`/`5`), via `netsh` (Windows), `nmcli` (Linux) ou `networksetup` (macOS)
 - `POST /api/host-wifi/password` com `{"ssid":"..."}`: senha salva no perfil do Windows (`netsh wlan show profile ... key=clear`); só responde para quem abre o painel no próprio PC (localhost)
@@ -159,7 +188,7 @@ Se a placa estiver no USB e no Wi-Fi ao mesmo tempo, o servidor usa as leituras 
 server/
   index.js        liga tudo: banco, hub, MQTT, cabo USB, e-mail, áreas críticas e WebSocket
   app.js          Express: login, arquivos estáticos e registro das rotas (createApp)
-  routes/         devices.js, connection.js, places.js, hotspots.js, email.js
+  routes/         devices.js, connection.js, places.js, hotspots.js, email.js, auth.js (login e conta), users.js (usuários)
   services/       hotspots.js (geohash + risk_score, GeoJSON/CSV), geohash.js, emailNotifier.js (nodemailer, fila, cooldown)
   hub.js          normalização dos dados, eventos, regras (geofence, impacto, bateria, offline) e latência
   discovery.js    anúncio UDP para a placa achar o servidor sozinha
@@ -167,10 +196,10 @@ server/
   sources/mqtt.js broker embutido ou broker externo (MQTT_URL=mqtt://...)
   sources/serial.js cabo USB: detecção automática, hot-plug, escolha de porta, liberar porta
   hostwifi.js     rede Wi-Fi do computador (e senha salva, só no Windows e só localhost)
-  auth.js         login do painel (scrypt, cookie assinado, bloqueio após 5 erros)
+  auth.js         usuários, papéis, sessões no SQLite, configurações de acesso e travas (scrypt nativo)
   zones.js        zonas seguras fixas e âncoras rápidas (tabela safe_zones)
   heatmap.js      mapa de calor: ocorrência + posição mais próxima (±5 s), peso pelo TTC
-public/           dashboard (HTML/CSS/JS, sem build), tokens.css (design system) e login.html
+public/           dashboard (HTML/CSS/JS, sem build), account.js (Conta e acesso), tokens.css (design system) e login.html
 tools/simulator.js simula a ESP32
 tools/test-*.mjs  testes sem placa (npm test)
 ```

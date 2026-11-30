@@ -47,6 +47,13 @@ function load() {
 
   /* variaveis de ambiente tem prioridade (uteis para testar sem editar o arquivo) */
   if (process.env.PORT) cfg.httpPort = Number(process.env.PORT);
+  /* HOST=:: escuta IPv4 e IPv6 juntos (dual-stack); sem HOST o Node já faz isso quando a máquina tem IPv6 */
+  if (process.env.HOST) cfg.host = process.env.HOST;
+  /* local (notebook) ou cloud (EC2 atrás do Caddy) */
+  cfg.mode = process.env.ECHOMAP_MODE === 'cloud' ? 'cloud' : 'local';
+  if (process.env.DISCOVERY === '0') cfg.discovery.enabled = false;
+  if (process.env.MQTT_WS === '0') cfg.mqtt.websocket = false;
+  if (process.env.TRUST_PROXY === '1') cfg.auth.secureCookie = true;
   if (process.env.MQTT_PORT) cfg.mqtt.port = Number(process.env.MQTT_PORT);
   if (process.env.MQTT_URL) { cfg.mqtt.externalUrl = process.env.MQTT_URL; cfg.mqtt.embeddedBroker = false; }
   if (process.env.SERIAL_PORT) cfg.serial.path = process.env.SERIAL_PORT;
@@ -57,6 +64,10 @@ function load() {
   if (process.env.DASHBOARD_USER) cfg.auth.user = process.env.DASHBOARD_USER;
   if (process.env.SESSION_SECRET) cfg.auth.secret = process.env.SESSION_SECRET;
   if (process.env.DASHBOARD_TRUST_LOCALHOST === '0') cfg.auth.trustLocalhost = false;
+  /* esqueceu a senha do admin: DASHBOARD_RESET_ADMIN=1 aplica de novo o DASHBOARD_PASS ao reiniciar */
+  if (process.env.DASHBOARD_RESET_ADMIN === '1') cfg.auth.resetAdmin = true;
+  /* chave gratuita dos mapas da CARTO (carto.com/basemaps/apikey); sem ela o mapa usa o OpenStreetMap */
+  if (process.env.CARTO_BASEMAPS_KEY) cfg.map = { ...(cfg.map ?? {}), cartoKey: process.env.CARTO_BASEMAPS_KEY.trim() };
   if (process.env.MQTT_USER && process.env.MQTT_PASS) { cfg.mqtt.username = process.env.MQTT_USER; cfg.mqtt.password = process.env.MQTT_PASS; }
   /* config.json antigo ("enabled": false com uma porta de exemplo): a porta só vale se estava habilitada */
   if (cfg.serial.enabled === false && !process.env.SERIAL_PORT) cfg.serial.path = null;

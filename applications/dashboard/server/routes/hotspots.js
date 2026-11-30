@@ -38,4 +38,13 @@ export function registerHotspotRoutes(app, ctx) {
     res.setHeader('Content-Disposition', `attachment; filename="echomap-barreiras-${stamp}.geojson"`);
     res.send(JSON.stringify(toGeoJSON(list), null, 2));
   });
+
+  /* cópia no S3 (EC2 com LabInstanceProfile): estado e "salvar agora". Sem S3_BACKUP_BUCKET responde
+     configured:false e o botão do Mapa fica desligado. */
+  app.get('/api/hotspots/backup', (req, res) => res.json(ctx.s3 ? ctx.s3.status() : { configured: false }));
+  app.post('/api/hotspots/backup', async (req, res) => {
+    if (!ctx.s3) return res.status(503).json({ ok: false, configured: false, error: 'S3 não configurado.' });
+    const out = await ctx.s3.backup('manual');
+    res.status(out.ok ? 200 : out.configured === false ? 503 : 502).json(out);
+  });
 }
