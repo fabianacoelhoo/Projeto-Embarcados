@@ -1,6 +1,12 @@
 # Node
 node_modules/
 applications/dashboard/data/
+npm-debug.log*
+
+# Python (scripts dos diagramas em docs/img e schematics; o CAD tem o próprio .gitignore)
+__pycache__/
+*.pyc
+.venv/
 
 # PlatformIO
 .pio/
