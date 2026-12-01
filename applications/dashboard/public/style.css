@@ -24,6 +24,7 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2)
 .skip:focus { left: 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 [hidden] { display: none !important; }
+.noscript { margin: 0; padding: var(--s-3) var(--s-4); background: var(--warn-soft); color: var(--text); font-size: var(--t-sm); text-align: center; border-bottom: 1px solid var(--border); }
 ::selection { background: var(--primary-soft); }
 
 .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
