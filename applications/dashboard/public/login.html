@@ -48,6 +48,8 @@
       border-radius: var(--r-sm); background: none; color: var(--text-2); display: inline-grid; place-items: center; }
     .pw-eye:hover { background: var(--surface-2); color: var(--text); }
     .pw-eye svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .help { margin: 4px 0 0; font-size: 13px; color: var(--text-2); text-align: center; text-wrap: pretty; }
+    .help b { font-weight: 600; color: var(--text); }
     .demo { display: block; margin-top: 20px; text-align: center; font-size: 14px; font-weight: 600; color: var(--primary); text-decoration: none; min-height: 44px; line-height: 44px; }
     .demo[hidden] { display: none; }
     .demo:hover { text-decoration: underline; }
@@ -74,6 +76,7 @@
       <button id="go" type="submit">Entrar</button>
       <p class="err" id="err" role="alert"></p>
     </form>
+    <p class="help">Esqueceu a senha? Peça ao administrador do painel para redefinir em <b>Conta e acesso</b>.</p>
     <a class="demo" id="demo" href="/" hidden>Ver sem entrar (modo demonstração)</a>
   </main>
   <script>
