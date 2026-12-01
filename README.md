@@ -428,6 +428,10 @@ Atualizado em 30/11/2026 (firmware 2.0).
 | Hub | Parte do servidor (`hub.js`) que recebe as mensagens, aplica as regras e gera as ocorrências. |
 | Descoberta UDP | Anúncio que o servidor faz na rede local para o colete achar o IP sozinho. |
 | `.env` | Arquivo de configuração local com senhas e chaves. Nunca vai para o git; o modelo é o `.env.example`. |
+| PlatformIO | Ambiente de desenvolvimento para microcontroladores, usado para compilar e gravar o firmware da ESP32.        |
+| Leaflet    | Biblioteca JavaScript que desenha o mapa interativo do painel.                                                 |
+| OpenStreetMap | Mapa colaborativo aberto, usado como fundo padrão do Mapa. A CARTO é a alternativa, com chave gratuita.     |
+| `wss://`   | WebSocket sobre HTTPS. É como a ponte local envia dados para a nuvem pela porta 443.                           |
 
 **Ocorrências e mapa**
 
