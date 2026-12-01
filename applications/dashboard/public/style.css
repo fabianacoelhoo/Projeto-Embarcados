@@ -5,6 +5,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 html { font-family: var(--font); -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--bar-h) + 16px); }
+/* barras de rolagem no tom do tema (a cinza padrão destoava no escuro); herdado pelas listas e painéis com rolagem */
+:root { scrollbar-color: color-mix(in srgb, var(--text-3) 45%, transparent) transparent; }
 a, button, select, input, summary, label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 body {
   background: var(--bg); color: var(--text); font-size: var(--t-md); line-height: var(--lh-body);
