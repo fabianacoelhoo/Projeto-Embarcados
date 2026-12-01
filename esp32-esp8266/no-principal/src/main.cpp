@@ -27,6 +27,8 @@
 #endif
 
 #include "net.h" /* Wi-Fi, MQTT, portal de configuracao e descoberta do servidor */
+#include <esp_system.h>   /* esp_reset_reason: avisa no boot se o reinicio veio do watchdog */
+#include <esp_task_wdt.h> /* watchdog das tarefas criticas */
 
 /*=====================================================*/
 /* Tipos                                                 */
@@ -329,8 +331,10 @@ void reportNearMiss(const TtcResult &r, char side) {
 
 void TaskSensors(void * /* pvParameters */) {
   TtcDetector ttcL(TTC_CFG), ttcR(TTC_CFG);
+  esp_task_wdt_add(NULL);
 
   for (;;) {
+    esp_task_wdt_reset();
     if (sensorsPaused) {
       vTaskDelay(pdMS_TO_TICKS(20));
       continue;
@@ -765,8 +769,11 @@ void TaskImu(void * /* pvParameters */) {
   PowerManager power(pwrCfg);
   uint32_t readErrors = 0;
   TickType_t lastWake = xTaskGetTickCount();
+  /* so entra no watchdog depois de achar e calibrar o MPU (sem modulo, a espera acima e infinita de proposito) */
+  esp_task_wdt_add(NULL);
 
   for (;;) {
+    esp_task_wdt_reset();
     float ax, ay, az, gx, gy, gz;
     if (mpuReadMotion(ax, ay, az, gx, gy, gz)) {
       readErrors = 0;
@@ -1444,6 +1451,10 @@ void setup() {
   }
 
   attachInterrupt(digitalPinToInterrupt(PIN_BUTTON), buttonISR, FALLING);
+
+  /* watchdog: com panic = true a placa reinicia quando uma tarefa inscrita para de responder */
+  if (esp_reset_reason() == ESP_RST_TASK_WDT) Serial.println("[APP] Reiniciado pelo watchdog: uma tarefa travou.");
+  esp_task_wdt_init(TASK_WDT_TIMEOUT_S, true);
 
   /* Core 1: leitura de sensores e atuacao (timing critico, longe do Wi-Fi) */
   xTaskCreatePinnedToCore(TaskSensors, "TaskSensors", 3072, NULL, 2, &sensorTaskHandle, 1);

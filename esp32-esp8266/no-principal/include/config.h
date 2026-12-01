@@ -41,6 +41,10 @@
 /* latencia: modem-sleep desligado (+~80 mA, respostas em poucos ms em vez de 100-300 ms) */
 #define NET_LOW_LATENCY 1
 #define COMMS_TICK_MS 20             /* a TaskComms atende rede/comandos a cada 20 ms (eventos saem na hora) */
+/* watchdog das tarefas criticas (ultrassonicos e IMU): se uma delas travar por mais que isso
+   (mutex preso, I2C pendurado), a placa reinicia sozinha em vez de ficar sem avisar o usuario.
+   O pior caso normal e 1 s (ultrassonicos em economia); a rede (TaskComms) fica de fora. */
+#define TASK_WDT_TIMEOUT_S 10
 #define NET_DISCOVERY_PORT 47801     /* porta UDP do anuncio do dashboard (descoberta automatica) */
 
 /* portal de configuracao */
