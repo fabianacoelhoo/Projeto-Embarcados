@@ -15,7 +15,10 @@ const results = [];
 
 const run = (name, cmd, args, opts = {}) => {
   console.log(`\n=== ${name} ===`);
-  const r = spawnSync(cmd, args, { stdio: opts.capture ? 'pipe' : 'inherit', encoding: 'utf8', shell: process.platform === 'win32', ...opts });
+  /* shell só para npm.cmd/pio no Windows; o node.exe vai direto (o caminho "C:\Program Files\..." tem espaço
+     e, passado pelo cmd.exe sem aspas, virava "'C:\Program' não é reconhecido") */
+  const shell = process.platform === 'win32' && cmd !== process.execPath;
+  const r = spawnSync(cmd, args, { stdio: opts.capture ? 'pipe' : 'inherit', encoding: 'utf8', shell, ...opts });
   const ok = r.status === 0;
   results.push([name, ok ? 'ok' : 'FALHOU']);
   return { ok, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
