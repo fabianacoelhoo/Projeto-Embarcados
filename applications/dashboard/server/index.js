@@ -167,9 +167,9 @@ const onListening = () => {
     const pass = auth.password ? `a senha: ${auth.password}` : auth.fromConfig ? 'a senha do DASHBOARD_PASS' : 'a senha definida em Conta e acesso';
     console.log(`[SENHA] ${local}Em outro aparelho: usuário "${auth.user}" e ${pass}. ${auth.userCount()} usuário(s) cadastrado(s); gerencie no menu do usuário > Conta e acesso.`);
   }
-  if (ips.length) console.log(`[INFO] IPs desta maquina: ${ips.join(', ')} (so precisa deles se a placa usar IP fixo em vez de "auto")`);
+  if (ips.length) console.log(`[INFO] IPs desta máquina: ${ips.join(', ')} (só precisa deles se a placa usar IP fixo em vez de "auto")`);
   const em = email.status({ local: true });
-  console.log(`[EMAIL] Alertas por e-mail: ${em.mode === 'disabled' ? 'desativados (EMAIL_ENABLED=1 no .env)' : `${em.mode === 'mock' ? 'modo teste (mock)' : `ativos via ${em.provider}`} para ${em.recipients.join(', ') || '(ninguem)'}${em.problems.length ? ` - falta: ${em.problems.join('; ')}` : ''}`}`);
+  console.log(`[EMAIL] Alertas por e-mail: ${em.mode === 'disabled' ? 'desativados (EMAIL_ENABLED=1 no .env)' : `${em.mode === 'mock' ? 'modo teste (mock)' : `ativos via ${em.provider}`} para ${em.recipients.join(', ') || '(ninguém)'}${em.problems.length ? ` - falta: ${em.problems.join('; ')}` : ''}`}`);
   console.log(config.mqtt.username ? '[MQTT] Broker com usuário e senha (MQTT_USER/MQTT_PASS).' : '[MQTT] Broker aberto na rede local (defina MQTT_USER e MQTT_PASS no .env para exigir senha).');
   const cs = cloud.status();
   if (cs.enabled && !cs.problem) console.log(`[NUVEM] Ponte local -> nuvem ligada para ${cs.url} (o painel local não depende dela).`);
