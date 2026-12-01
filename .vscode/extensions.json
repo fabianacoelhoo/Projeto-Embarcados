@@ -1,0 +1,12 @@
+{
+  // Extensões sugeridas pelo VS Code ao abrir o repositório inteiro.
+  // O firmware tem as próprias em esp32-esp8266/no-principal/.vscode (abra aquela pasta para gravar a placa).
+  "recommendations": [
+    "platformio.platformio-ide",
+    "editorconfig.editorconfig"
+  ],
+  "unwantedRecommendations": [
+    "ms-vscode.cpptools-extension-pack",
+    "pioarduino.pioarduino-ide"
+  ]
+}
