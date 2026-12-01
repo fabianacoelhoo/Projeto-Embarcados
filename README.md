@@ -309,6 +309,7 @@ Todos os cases são **sem parafuso** (snap-fit, catraca e dobradiça viva), feit
   4. higiene do repositório: nenhum segredo versionado e nenhuma imagem quebrada nos README.
 - **Firmware testado sem a placa:** queda e batida (17 cenários), TTC (13), pré-alerta (14), energia (8), linguagem háptica (13), calibração (13), cliques (7) e assinatura de Wi-Fi (10).
 - **Servidor:** 10 conjuntos de testes. Cobrem protocolo, login e papéis, áreas críticas, e-mail, nuvem, painel, eventos, calibração, zonas e âncora, e cabo USB.
+- **Para contribuir:** branch, padrão dos commits e o que rodar antes do pull request estão em [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Estrutura do repositório
 
