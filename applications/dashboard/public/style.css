@@ -92,6 +92,23 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2)
 .sb-item.warn .ic, .sb-item.warn .sb-v { color: var(--warn); }
 .sb-item.crit .ic, .sb-item.crit .sb-v { color: var(--crit); }
 .sb-item.muted .sb-v { color: var(--text-3); font-weight: 400; }
+/* PC: os valores nunca são cortados ("At…", "ag…"). Só o nome do dispositivo encolhe; sem espaço,
+   os rótulos saem da vista (continuam no leitor de tela e na dica do mouse) e os itens secundários somem. */
+@media (min-width: 861px) {
+  .sb-item { flex: none; }
+  .sb-item.sb-dev { flex: 0 1 auto; }
+  .sb-dev .sb-v { max-width: 180px; }
+}
+@media (min-width: 861px) and (max-width: 1599px) {
+  .sb-k { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+}
+@media (min-width: 861px) and (max-width: 1365px) { .sb-hide-m { display: none; } }
+@media (min-width: 861px) and (max-width: 1180px) {
+  .has-short .sb-long { display: none; }
+  .sb-short { display: inline; }
+  .user-btn .um-name { display: none; }
+}
+@media (min-width: 861px) and (max-width: 1000px) { .sb-energy { display: none; } }
 
 .icon-btn {
   flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-md);
@@ -240,6 +257,8 @@ a.aside:hover { text-decoration: underline; text-underline-offset: 3px; }
 .empty { padding: var(--s-10) var(--s-4); text-align: center; color: var(--text-2); font-size: var(--t-sm); list-style: none; }
 .empty strong { display: block; color: var(--text); font-size: var(--t-md); font-weight: 600; margin-bottom: 4px; }
 .tone-critical { color: var(--crit); } .tone-warning { color: var(--warn); } .tone-good { color: var(--good); } .tone-muted { color: var(--text-3); }
+/* valor ausente dentro dos números grandes: texto pequeno e discreto, sem herdar a fonte mono */
+.nd { font-family: var(--font); font-size: var(--t-sm); font-weight: 500; letter-spacing: 0; color: var(--text-3); white-space: nowrap; }
 
 /* ================================================================ faixas no topo */
 .alert-band {

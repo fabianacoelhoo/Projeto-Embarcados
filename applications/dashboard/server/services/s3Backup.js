@@ -1,4 +1,4 @@
-/* Cópia das áreas críticas (GeoJSON) num bucket S3 — opcional, quase grátis (< US$ 0,10/mês).
+/* Cópia das áreas críticas (GeoJSON) num bucket S3: opcional, quase grátis (< US$ 0,10/mês).
 
    Sem chaves fixas: na EC2 do Learner Lab as credenciais temporárias vêm do perfil da instância
    (LabInstanceProfile -> LabRole) pelo serviço de metadados (IMDSv2). Fora da AWS, valem

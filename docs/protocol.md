@@ -36,16 +36,16 @@ Tópico `echomap/<deviceId>/cmd` (só o servidor publica nele; o broker recusa q
 | Comando | Campos | Efeito |
 |---|---|---|
 | `ping` | `id` | a placa responde no canal `pong` (latência) |
-| `locate` | — | vibração forte e alternada por 4 s |
+| `locate` | nenhum | vibração forte e alternada por 4 s |
 | `haptic` | `pattern`: `static`, `proximity`, `approach`, `prealert`, `heartbeat`, `confirm`, `locate` | toca um padrão da linguagem háptica |
-| `calibrate_start` | `duration_s` (10–120, padrão 30) | calibração assistida andando |
-| `calibrate_stop` | — | cancela a calibração |
-| `calibrate_reset` | — | volta os limiares de fábrica |
-| `wifi_scan` | — | manda a assinatura de Wi-Fi agora |
-| `portal` | — | abre o portal de configuração (rede `EchoMap-<id>`) |
-| `wifi` | `ssid`, `pass` (8–63 ou vazia), `host` opcional | testa a rede nova por até 20 s e só salva se conectar |
+| `calibrate_start` | `duration_s` (10 a 120, padrão 30) | calibração assistida andando |
+| `calibrate_stop` | nenhum | cancela a calibração |
+| `calibrate_reset` | nenhum | volta os limiares de fábrica |
+| `wifi_scan` | nenhum | manda a assinatura de Wi-Fi agora |
+| `portal` | nenhum | abre o portal de configuração (rede `EchoMap-<id>`) |
+| `wifi` | `ssid`, `pass` (8 a 63 ou vazia), `host` opcional | testa a rede nova por até 20 s e só salva se conectar |
 | `server` | `host`: `auto` ou um IPv4 | onde procurar o servidor MQTT |
-| `diag` | — | testa os dois HC-SR04 e responde no canal `diag` |
+| `diag` | nenhum | testa os dois HC-SR04 e responde no canal `diag` |
 
 Só pela Serial (texto digitado no monitor): `wifi "rede" "senha"`, `servidor auto|<IP>`, `portal`, `rede` (estado da conexão), `status` (JSON), `esquecer`, `sensores`, `vibrar <padrão>`, `calibrar [segundos|parar|padrao]` e `escanear`. Em JSON pela Serial também valem `forget` e `netstatus`.
 
@@ -61,7 +61,7 @@ A placa manda no canal `events`; o servidor guarda no SQLite com uma gravidade e
 | `FALL` | placa | critical | `{"event":"FALL","value":3.52,"unit":"g","tilt":80,"t":7420}`: queda confirmada (passou o pré-alerta de 5 s) |
 | `IMPACT` | placa | serious | `{"event":"IMPACT","value":4.10,"unit":"g","t":9050}`: batida confirmada |
 | `DISMISSED` | placa | info | `{"event":"DISMISSED","cause":"FALL","value":3.52,"unit":"g","t":7420}`: "Estou bem" (1 clique no pré-alerta) |
-| `ANCHOR_TOGGLE` | placa | — | `{"event":"ANCHOR_TOGGLE","type":"quick_anchor_toggle","lat":...,"lng":...,"t":...}`: 2 cliques; o servidor transforma em `ANCHOR_CREATED`, `ANCHOR_REMOVED` ou `ANCHOR_FAILED` |
+| `ANCHOR_TOGGLE` | placa | (vira outra ocorrência) | `{"event":"ANCHOR_TOGGLE","type":"quick_anchor_toggle","lat":...,"lng":...,"t":...}`: 2 cliques; o servidor transforma em `ANCHOR_CREATED`, `ANCHOR_REMOVED` ou `ANCHOR_FAILED` |
 | `ANCHOR_CREATED` | servidor | info | âncora rápida criada (zona segura de 100 m por 4 h) |
 | `ANCHOR_REMOVED` | servidor | info | âncora desligada (2 cliques de novo ou painel) |
 | `ANCHOR_EXPIRED` | servidor | info | âncora venceu |

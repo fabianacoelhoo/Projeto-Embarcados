@@ -1,4 +1,4 @@
-# Documentação – EchoMap
+# Documentação do EchoMap
 
 | Documento | Onde |
 |---|---|

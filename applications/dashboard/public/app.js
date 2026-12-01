@@ -57,7 +57,7 @@ const EVENT_LABEL = {
   CRASH: 'Alerta pelo botão',
   SOS: 'Pedido de ajuda',
   FALL: 'Queda detectada',
-  IMPACT: 'Impacto detectado',
+  IMPACT: 'Batida forte detectada',
   GEOFENCE_EXIT: 'Saiu da zona segura',
   GEOFENCE_ENTER: 'Entrou na zona segura',
   LOW_BATTERY: 'Bateria baixa',
@@ -79,13 +79,13 @@ function fmtLeft(ms) {
   const m = Math.round(ms / 60000), h = Math.floor(m / 60);
   return h ? `${h}h ${String(m % 60).padStart(2, '0')}m` : `${m} min`;
 }
-/* local conhecido por Wi-Fi ativo (o servidor casou a assinatura ha menos de 90 s) */
+/* local conhecido por Wi-Fi ativo (o servidor casou a assinatura há menos de 90 s) */
 const indoorOf = (d) => {
   const i = d?.latest?.indoor;
   return i?.placeName && Date.now() - i.ts < 90000 ? i : null;
 };
 const anchorOf = (d) => (state.config.safeZones ?? []).find((z) => z.type === 'dynamic' && z.deviceId === d?.id && (!z.expiresAt || z.expiresAt > Date.now()));
-/* linguagem haptica (firmware 1.6): o que cada padrao significa para quem usa */
+/* linguagem háptica (firmware 1.6): o que cada padrão significa para quem usa */
 const HAPTIC = [
   ['locate', 'Localizar', 'forte e alternado por 4 s, para achar o dispositivo'],
   ['approach', 'Aproximação rápida', 'dupla rápida (80 ms, pausa, 80 ms): algo vai bater em menos de 1,5 s'],
@@ -171,7 +171,10 @@ const SIDE = { L: 'lado esquerdo', R: 'lado direito' };
 const MODE_LABEL = { RADAR: 'Modo radar', SELFTEST: 'Autoteste' };
 
 /* ---------------- formatação (pt-BR) ---------------- */
-const fmtNum = (v, d = 0) => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }));
+/* valor ausente: texto claro em vez de um traço solto (noneHtml nos números grandes) */
+const NONE = 'sem dado';
+const noneHtml = (t = NONE) => `<span class="nd">${t}</span>`;
+const fmtNum = (v, d = 0) => (v == null ? NONE : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const fmtTime = (ts) => new Date(ts).toLocaleTimeString('pt-BR');
 function fmtAgo(ts) {
   if (!ts) return 'nunca';
@@ -190,7 +193,7 @@ function fmtWhen(ts) {
   return `${today ? 'hoje' : d.toLocaleDateString('pt-BR')} às ${fmtTime(ts)}`;
 }
 function fmtDuration(sec) {
-  if (sec == null) return '—';
+  if (sec == null) return NONE;
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
   if (h > 0) return `${h} h ${m} min`;
   if (m > 0) return `${m} min`;
@@ -202,7 +205,7 @@ function greeting() {
 }
 
 /* ---------------- conceitos ---------------- */
-const deviceName = (d) => (d ? d.name || d.id : '—');
+const deviceName = (d) => (d ? d.name || d.id : 'Dispositivo desconhecido');
 const initialOf = (d) => (deviceName(d).trim()[0] ?? '?').toUpperCase();
 const current = () => state.devices.get(state.selected);
 const nearCm = (p) => p?.near ?? state.config.thresholds.nearMissCm;
@@ -395,17 +398,22 @@ async function sendCommand(cmd, deviceId = state.selected, extra = {}) {
   const res = await fetch(`/api/devices/${encodeURIComponent(deviceId)}/command`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   });
-  if (res.status === 409) return toast('O dispositivo precisa estar online pelo Wi-Fi para receber comandos.');
-  if (!res.ok) return toast('O comando não foi enviado. Confira se o servidor está rodando.');
+  if (!res.ok) {
+    const out = await res.json().catch(() => ({}));
+    if (res.status === 403) return; /* o aviso de permissão já aparece pelo guarda do account.js */
+    return toast(out.error ?? (res.status === 409
+      ? 'O dispositivo está desconectado. Ligue o cabo USB ou conecte-o ao Wi-Fi.'
+      : 'O comando não foi enviado. Confira se o servidor está rodando.'));
+  }
   if (cmd === 'locate') toast('Pedido enviado: o dispositivo vai vibrar forte nos dois lados por 4 segundos.');
-  if (cmd === 'diag') toast('Testando os sensores: aponte os dois para uma parede a 30–100 cm. O resultado aparece em Ao vivo.');
+  if (cmd === 'diag') toast('Testando os sensores: aponte os dois para uma parede entre 30 e 100 cm. O resultado aparece em Ao vivo.');
   if (cmd === 'wifi_scan') toast('Pedido enviado: o dispositivo vai escanear o Wi-Fi. As redes aparecem em alguns segundos.');
   if (cmd === 'calibrate_start') toast('Calibração começou: ande em linha reta no seu passo normal até a barra completar.');
   if (cmd === 'calibrate_stop') toast('Calibração cancelada. Os limiares não mudaram.');
   if (cmd === 'calibrate_reset') toast('Padrões de fábrica restaurados.');
   if (cmd === 'haptic') toast(`Tocando "${HAPTIC.find((h) => h[0] === extra.pattern)?.[1] ?? extra.pattern}" no dispositivo.`);
   if (cmd === 'server') toast('Pedido enviado: o EchoMap vai procurar este computador na rede e reconectar. Leva alguns segundos.');
-  if (cmd === 'portal') toast('Portal aberto no dispositivo: conecte o celular na rede EchoMap (senha echomap123) e abra 192.168.4.1.');
+  if (cmd === 'portal') toast(`Portal aberto no dispositivo: conecte o celular na rede ${state.devices.get(deviceId)?.latest?.status?.ap ?? `EchoMap-${deviceId}`} (senha ${state.config.portalPassword ?? 'echomap123'}) e abra 192.168.4.1.`);
 }
 
 async function removeZone(id, name) {
@@ -521,9 +529,9 @@ function renderStatusBar() {
   else html += item('wifi', 'Canal', 'Wi-Fi/MQTT', 'good', '', false, 'Wi-Fi');
   if (d.online && net?.rttAvgMs != null) html += item('gauge', 'Latência', `${fmtNum(net.rttAvgMs)} ms`, net.rttAvgMs > 300 ? 'warn' : '', '', true);
   else if (d.online && d.source === 'serial') html += item('gauge', 'Latência', 'cabo', 'muted', 'sb-hide-m');
-  else html += item('gauge', 'Latência', '—', 'muted', 'sb-hide-m');
-  if (st.powerState === 'idle') html += item('leaf', 'Energia', 'Economia', 'warn', '', false, 'Eco');
-  else if (st.powerState) html += item('activity', 'Energia', 'Ativo', '');
+  else html += item('gauge', 'Latência', NONE, 'muted', 'sb-hide-m');
+  if (st.powerState === 'idle') html += item('leaf', 'Energia', 'Economia', 'warn', 'sb-energy', false, 'Eco');
+  else if (st.powerState) html += item('activity', 'Energia', 'Ativo', '', 'sb-energy');
   const ind = indoorOf(d);
   if (ind) html += item('home', 'Local', `Interno (Wi-Fi): ${ind.placeName}`, '', '', false, 'Interno');
   else if (loc?.lat != null && Date.now() - loc.ts < 60000) html += item('satellite', 'Local', loc.sats != null ? `GPS · ${fmtNum(loc.sats)} sat.` : 'GPS', '', '', false, loc.sats != null ? `GPS ${fmtNum(loc.sats)}` : 'GPS');
@@ -673,7 +681,7 @@ function lineChart(el, tip, { pts, windowMs, series, yFloor = 60, bands = [], re
     hover.innerHTML = `<line x1="${X}" x2="${X}" y1="${m.t}" y2="${H - m.b}" stroke="var(--border-strong)"/>` +
       series.filter((se) => best[se.key] != null && !se.stepped).map((se) => `<circle cx="${X}" cy="${y(best[se.key])}" r="4.5" fill="${se.color}" stroke="var(--surface)" stroke-width="2"/>`).join('');
     tip.innerHTML = `<div class="t">${fmtTime(best.ts)}</div>` + series.map((se) =>
-      `<div class="row"><span>${esc(se.name)}</span><b>${best[se.key] == null ? '—' : `${fmtNum(best[se.key], digits)} ${unit}`}</b></div>`).join('');
+      `<div class="row"><span>${esc(se.name)}</span><b>${best[se.key] == null ? NONE : `${fmtNum(best[se.key], digits)} ${unit}`}</b></div>`).join('');
     tip.hidden = false;
     const left = el.offsetLeft + X + 14;
     tip.style.left = `${X > W - 190 ? left - tip.offsetWidth - 28 : left}px`;
@@ -770,7 +778,7 @@ function makeMap(el, { zoom = 4, interactive = true, zoomPos = 'topleft', follow
 }
 
 function rssiQuality(rssi) {
-  if (rssi == null) return { q: 0, word: '—' };
+  if (rssi == null) return { q: 0, word: NONE };
   if (rssi >= -55) return { q: 4, word: 'ótimo' };
   if (rssi >= -67) return { q: 3, word: 'bom' };
   if (rssi >= -75) return { q: 2, word: 'fraco' };
@@ -918,7 +926,7 @@ views.inicio = {
         <p class="explain">Sem GPS aqui dentro; posição pela rede cadastrada, ${esc(fmtAgo(ind.ts))}.</p>`
       : loc?.lat != null ? `<div class="where ${z ? 'in' : 'out'}"><i></i>${z ? 'Dentro da zona segura' : 'Fora das zonas seguras'}</div>
         ${z ? `<p class="where-title">${esc(z.name)}</p>` : ''}
-        <div class="coords"><div>Latitude<b>${fmtNum(loc.lat, 5)}</b></div><div>Longitude<b>${fmtNum(loc.lon, 5)}</b></div><div>Satélites<b>${loc.sats ?? '—'}</b></div></div>
+        <div class="coords"><div>Latitude<b>${fmtNum(loc.lat, 5)}</b></div><div>Longitude<b>${fmtNum(loc.lon, 5)}</b></div><div>Satélites<b>${loc.sats ?? NONE}</b></div></div>
         <p class="explain">Atualizado ${esc(fmtAgo(loc.ts))}${loc.accuracyM != null ? `, precisão de ${fmtNum(loc.accuracyM)} m` : ''}.</p>`
       : '<div class="where"><i></i>Sem posição</div><p class="explain">Assim que o GPS tiver sinal ou uma rede cadastrada aparecer, o local surge aqui.</p>'}`);
 
@@ -989,7 +997,7 @@ views['ao-vivo'] = {
       const st = proximity(dist, near);
       const vol = bz != null ? Math.round(bz * 100) : null;
       const ap = p && dist != null ? approachOf(series, key) : null;
-      let ttc = `<span class="tone-muted">${dist == null ? 'Nada no alcance do sensor' : 'Medindo a aproximação'}</span>`;
+      let ttc = dist == null ? '' : '<span class="tone-muted">Medindo a aproximação</span>';
       if (ap && ap.ttc != null && ap.ttc < 10) ttc = `${ic('arrowIn')}<span>Aproximando a <b>${fmtNum(ap.v)} cm/s</b>, contato em <b>${fmtNum(ap.ttc, 1)} s</b></span>`;
       else if (ap && ap.v > 8) ttc = `${ic('arrowIn')}<span>Aproximando a <b>${fmtNum(ap.v)} cm/s</b></span>`;
       else if (ap && ap.v < -8) ttc = `${ic('arrowOut')}<span>Afastando a <b>${fmtNum(-ap.v)} cm/s</b></span>`;
@@ -997,11 +1005,11 @@ views['ao-vivo'] = {
       const ttcTone = ap?.ttc != null && ap.ttc < 1.5 ? 'ttc-crit' : ap?.ttc != null && ap.ttc < 3 ? 'ttc-warn' : '';
       return `<div class="side">
         <div class="k"><i class="sw ${color}"></i>${label}</div>
-        <div class="v">${p ? (dist == null ? '<span class="tone-muted">—</span>' : `${fmtNum(dist)}<small>cm</small>`) : '—'}</div>
+        <div class="v">${p ? (dist == null ? noneHtml('fora do alcance') : `${fmtNum(dist)}<small>cm</small>`) : noneHtml('sem leitura')}</div>
         <div class="s tone-${p ? st.tone : 'muted'}">${p ? st.text : 'Aguardando leitura'}</div>
         <div class="ttc ${ttcTone}">${p ? ttc : ''}</div>
         <div class="meter" aria-hidden="true"><i style="width:${vol ?? 0}%;background:var(--${color === 'l' ? 'left' : 'right'})"></i></div>
-        <div class="meter-k"><span>Vibração</span><span class="num">${vol == null ? '—' : `${vol}%`}</span></div>
+        <div class="meter-k"><span>Vibração</span><span class="num">${vol == null ? NONE : `${vol}%`}</span></div>
       </div>`;
     };
     setHTML($('#lvSides'), side('Esquerda', 'l', 'distL', p?.distL, p?.vibL) + side('Direita', 'r', 'distR', p?.distR, p?.vibR));
@@ -1009,7 +1017,7 @@ views['ao-vivo'] = {
     setHTML($('#lvPosture'), `<div class="k">Equilíbrio${ic('balance')}</div>
       <div class="v tone-${pos.tone}">${pos.word}</div><div class="s">${imu?.tilt != null ? `Inclinação de <span class="num">${fmtNum(imu.tilt)}°</span> em relação à posição de uso` : 'Sem dados do acelerômetro'}</div>`);
     setHTML($('#lvAccel'), `<div class="k">Aceleração${ic('activity')}</div>
-      <div class="v num">${imu?.g != null ? `${fmtNum(imu.g, 2)} g` : '—'}</div><div class="s">${imu ? `Pico de <span class="num">${fmtNum(imu.gMax ?? imu.g, 2)} g</span> no último instante; parado, fica perto de 1 g` : 'Sem dados do acelerômetro'}</div>`);
+      ${imu?.g != null ? `<div class="v num">${fmtNum(imu.g, 2)} g</div>` : '<div class="v tone-muted">Sem dados</div>'}<div class="s">${imu ? `Pico de <span class="num">${fmtNum(imu.gMax ?? imu.g, 2)} g</span> no último instante; parado, fica perto de 1 g` : 'Sem dados do acelerômetro'}</div>`);
 
     const dg = d?.latest?.diag;
     const fresh = dg && Date.now() - dg.ts < 15 * 60000;
@@ -1090,7 +1098,7 @@ views.ocorrencias = {
     if (this.filterShown !== f) { this.filterShown = f; this.limit = 50; }
     const more = list.length - this.limit;
     setHTML($('#ocList'), list.length ? eventTimeline(list.slice(0, this.limit), true, list) +
-      (more > 0 ? `<div class="actions" style="justify-content:center"><button class="btn" type="button" id="ocMore">Mostrar mais ${Math.min(50, more)} de ${more}</button></div>` : '') : empty);
+      (more > 0 ? `<div class="actions" style="justify-content:center"><button class="btn" type="button" id="ocMore">Mostrar mais ${Math.min(50, more)} (faltam ${more})</button></div>` : '') : empty);
   },
 };
 
@@ -1144,9 +1152,9 @@ views.alerta = {
       <div class="cols">
         <div class="c7 stack">
           <section class="panel figures">
-            <div><div class="k">Aceleração</div><div class="v">${accel != null ? `${fmtNum(accel, 2)} g` : '—'}</div><div class="s">batida a partir de ${fmtNum(impactOf(d), 1)} g</div></div>
-            <div><div class="k">Obstáculo</div><div class="v">${obst?.v != null ? `${fmtNum(obst.v)} cm` : '—'}</div><div class="s">${obst?.side ? SIDE[obst.side] : 'no momento'}</div></div>
-            <div><div class="k">Inclinação</div><div class="v">${tilt != null ? `${fmtNum(tilt)}°` : '—'}</div><div class="s">${tilt != null ? posture(tilt).word.toLowerCase() : 'sem dados'}</div></div>
+            <div><div class="k">Aceleração</div><div class="v">${accel != null ? `${fmtNum(accel, 2)} g` : noneHtml()}</div><div class="s">batida a partir de ${fmtNum(impactOf(d), 1)} g</div></div>
+            <div><div class="k">Obstáculo</div><div class="v">${obst?.v != null ? `${fmtNum(obst.v)} cm` : noneHtml()}</div><div class="s">${obst?.side ? SIDE[obst.side] : 'no momento'}</div></div>
+            <div><div class="k">Inclinação</div><div class="v">${tilt != null ? `${fmtNum(tilt)}°` : noneHtml()}</div><div class="s">${tilt != null ? posture(tilt).word.toLowerCase() : 'sem dados'}</div></div>
           </section>
           <section class="panel">
             <div class="section-head"><h2>O que aconteceu</h2><span class="aside">${hiddenCount > 0 ? `as ${around.length} mais próximas de ${aroundAll.length} nesses 3 minutos` : 'nos 3 minutos em volta'}</span></div>
@@ -1225,7 +1233,7 @@ function hotspotPopup(h) {
     <dl class="hs-pop-facts">
       <div><dt>Ocorrências</dt><dd class="num">${fmtNum(h.eventCount)}</dd></div>
       <div><dt>Críticas</dt><dd class="num">${fmtNum(h.criticalTtcCount)}</dd></div>
-      <div><dt>Distância média</dt><dd class="num">${h.avgMinDistanceCm != null ? `${fmtNum(h.avgMinDistanceCm)} cm` : '—'}</dd></div>
+      <div><dt>Distância média</dt><dd class="num">${h.avgMinDistanceCm != null ? `${fmtNum(h.avgMinDistanceCm)} cm` : NONE}</dd></div>
       <div><dt>Última</dt><dd>${esc(fmtAgo(h.lastSeen))}</dd></div>
     </dl>
     <div class="lr" role="img" aria-label="Lado do obstáculo: ${h.leftHits} à esquerda, ${h.rightHits} à direita">
@@ -1267,8 +1275,8 @@ views.mapa = {
           <summary>Áreas críticas <span class="cnt" id="hsCount"></span>${ic('chevron')}</summary>
           <ol class="hotspots" id="hsList"></ol>
           <div class="actions col">
-            <a class="btn" id="hsGeo" href="/api/hotspots/export?format=geojson" download>${ic('pin')}Exportar Barreiras (GeoJSON)</a>
-            <a class="btn" id="hsCsv" href="/api/hotspots/export?format=csv" download>Exportar Barreiras (CSV)</a>
+            <a class="btn" id="hsGeo" href="/api/hotspots/export?format=geojson" download>${ic('pin')}Exportar áreas críticas (GeoJSON)</a>
+            <a class="btn" id="hsCsv" href="/api/hotspots/export?format=csv" download>Exportar áreas críticas (CSV)</a>
             <button class="btn" type="button" id="hsS3" hidden>${ic('check')}Salvar cópia na nuvem (S3)</button>
           </div>
           <p class="explain" id="hsS3Info" hidden></p>
@@ -1460,7 +1468,7 @@ views.mapa = {
       onAdd() {
         const div = L.DomUtil.create('div', 'leaflet-bar map-hud');
         div.innerHTML = `
-          <button type="button" id="hudFit" title="Enquadrar barreiras e zonas" aria-label="Enquadrar barreiras e zonas">${HUD_ICONS.fit}</button>
+          <button type="button" id="hudFit" title="Enquadrar áreas críticas e zonas" aria-label="Enquadrar áreas críticas e zonas">${HUD_ICONS.fit}</button>
           <button type="button" id="hudCenter" title="Centralizar no dispositivo" aria-label="Centralizar no dispositivo">${HUD_ICONS.center}</button>
           <button type="button" id="hudExpand" class="hud-expand" title="Expandir mapa" aria-label="Expandir mapa" aria-pressed="false">${HUD_ICONS.expand}</button>`;
         L.DomEvent.disableClickPropagation(div);
@@ -1643,7 +1651,7 @@ views.mapa = {
     } else setHTML($('#mpWhere'), has ? `
       <div class="where ${z ? 'in' : 'out'}"><i></i>${z ? 'Dentro da zona segura' : 'Fora das zonas seguras'}</div>
       <p class="where-title">${esc(deviceName(d))} ${z ? `está em ${esc(z.name)}` : 'está fora das zonas'}</p>
-      <div class="coords"><div>Latitude<b>${fmtNum(loc.lat, 5)}</b></div><div>Longitude<b>${fmtNum(loc.lon, 5)}</b></div><div>Satélites<b>${loc.sats ?? '—'}</b></div></div>
+      <div class="coords"><div>Latitude<b>${fmtNum(loc.lat, 5)}</b></div><div>Longitude<b>${fmtNum(loc.lon, 5)}</b></div><div>Satélites<b>${loc.sats ?? NONE}</b></div></div>
       <p class="explain">Atualizado ${esc(fmtAgo(loc.ts))}${loc.accuracyM != null ? `, precisão de <span class="num">${fmtNum(loc.accuracyM)} m</span>` : ''}.</p>`
       : '<div class="where"><i></i>Sem posição</div><p class="explain">Assim que o GPS tiver sinal, a posição e o trajeto aparecem no mapa. O histórico de áreas críticas e as zonas continuam visíveis.</p>');
     const zones = state.config.safeZones ?? [];
@@ -1678,7 +1686,7 @@ views.mapa = {
     if (this.apsKey !== apsKey) {
       this.apsKey = apsKey;
       setHTML($('#wpApBox'), aps.length
-        ? `<select id="wpAp">${aps.map((a) => `<option value="${esc(a.bssid)}">${esc(a.ssid || '(rede oculta)')} — ${esc(a.bssid)}, ${fmtNum(a.rssi)} dBm</option>`).join('')}</select>`
+        ? `<select id="wpAp">${aps.map((a) => `<option value="${esc(a.bssid)}">${esc(a.ssid || '(rede oculta)')} (${esc(a.bssid)}), sinal ${fmtNum(a.rssi)} dBm</option>`).join('')}</select>`
         : '<p class="explain">Nenhuma varredura ainda. Toque em "Escanear agora" com o dispositivo ligado no local que quer cadastrar.</p>');
     }
     $('#zHere').hidden = !has;
@@ -1719,7 +1727,7 @@ views.movimento = {
     <section class="panel">
       <div class="section-head"><h2>Quedas e batidas</h2><a class="aside" href="#/ocorrencias">Todas as ocorrências</a></div>
       <ul class="list" id="mvList"></ul>
-      <p class="explain">Queda: o corpo fica sem peso (abaixo de 0,5 g), bate (2 g ou mais) e continua inclinado depois de 2 segundos. Pulos, corrida e degraus têm o mesmo começo, mas a pessoa continua de pé, por isso não viram alerta. Queda e batida só chegam aqui 5 s depois: nesse tempo o dispositivo pisca em âmbar e apita, e 1 clique no botão cancela ("Estou bem", aparece como alerta cancelado). Batida: pancada de ${fmtNum(impactOf(current()), 1)} g ou mais (ajustável na calibração, tela Dispositivo).</p>
+      <p class="explain">Queda: o corpo fica sem peso (abaixo de 0,5 g), bate (2 g ou mais) e continua inclinado depois de 2 segundos. Pulos, corrida e degraus têm o mesmo começo, mas a pessoa continua de pé, por isso não viram alerta. Queda e batida só chegam aqui 5 s depois: nesse tempo o LED pisca em âmbar e os motores vibram cada vez mais rápido, e 1 clique no botão cancela ("Estou bem", aparece como alerta cancelado). Batida: pancada de ${fmtNum(impactOf(current()), 1)} g ou mais (ajustável na calibração, tela Dispositivo).</p>
     </section>`,
   refresh() {
     const d = current();
@@ -1727,10 +1735,10 @@ views.movimento = {
     $('#mvSub').textContent = d ? `${deviceName(d)}, acelerômetro e giroscópio MPU-6050` : '';
     const pos = posture(imu?.tilt);
     setHTML($('#mvGauge'), `<div class="gauge">${tiltGauge(imu?.tilt)}
-      <div><div class="v">${imu?.tilt != null ? `${fmtNum(imu.tilt)}°` : '—'}</div><div class="word tone-${pos.tone}">${pos.word}</div>
+      <div>${imu?.tilt != null ? `<div class="v">${fmtNum(imu.tilt)}°</div>` : ''}<div class="word tone-${pos.tone}">${pos.word}</div>
       <p class="s">Inclinação em relação à posição em que o dispositivo estava ao ligar.</p></div></div>
       <div class="bands"><span class="b1">0 a 30°, em pé</span><span class="b2">30 a 60°, inclinado</span><span class="b3">acima de 60°, deitado</span></div>
-      <div class="imu-axes">${['ax', 'ay', 'az'].map((k) => `<div><div class="k">Eixo ${k[1].toUpperCase()}</div><div class="v">${imu?.[k] != null ? `${imu[k] >= 0 ? '+' : '−'}${fmtNum(Math.abs(imu[k]), 2)} g` : '—'}</div></div>`).join('')}</div>`);
+      <div class="imu-axes">${['ax', 'ay', 'az'].map((k) => `<div><div class="k">Eixo ${k[1].toUpperCase()}</div><div class="v">${imu?.[k] != null ? `${imu[k] >= 0 ? '+' : '−'}${fmtNum(Math.abs(imu[k]), 2)} g` : noneHtml()}</div></div>`).join('')}</div>`);
     lineChart($('#mvChart'), $('#mvTip'), {
       pts: state.imuSeries.get(state.selected) ?? [], windowMs: 60000, unit: 'g', yFloor: 4, digits: 2,
       refs: [{ v: impactOf(current()), label: 'batida', color: 'var(--crit-solid)' }, { v: 0.5, label: 'sem peso', color: 'var(--warn-solid)' }],
@@ -1806,7 +1814,7 @@ views.dispositivo = {
         </section>
         <section class="panel admin-only">
           <div class="section-head"><h2>Teste dos sensores</h2><span class="aside" id="dvDiagWhen"></span></div>
-          <p class="explain" style="margin:0 0 12px">Aponte os dois ultrassônicos para uma parede a 30–100 cm. O resultado de cada lado aparece aqui e em Ao vivo.</p>
+          <p class="explain" style="margin:0 0 12px">Aponte os dois ultrassônicos para uma parede entre 30 e 100 cm. O resultado de cada lado aparece aqui e em Ao vivo.</p>
           <div id="dvDiag"></div>
           <div class="actions"><button class="btn" type="button" data-cmd="diag" id="dvDiagBtn">${ic('scan')}Testar sensores</button></div>
         </section>
@@ -1867,7 +1875,7 @@ views.dispositivo = {
       setTimeout(() => this.loadEmail(), 3000);
       $('#emTest').disabled = false;
     });
-    /* ultimo resultado de calibracao guardado no servidor (o "latest" se perde quando o servidor reinicia) */
+    /* último resultado de calibração guardado no servidor (o "latest" se perde quando o servidor reinicia) */
     if (d) fetch(`/api/devices/${encodeURIComponent(d.id)}/calibrations?limit=1`).then((r) => r.json())
       .then((list) => { this.calLast = list[0] ?? null; this.refresh(); }).catch(() => {});
     $('#wfHost').addEventListener('click', async (ev) => {
@@ -1913,13 +1921,13 @@ views.dispositivo = {
     const wifi = d?.source === 'mqtt' || st.ip;
     setHTML($('#dvNet'), !d ? row('Situação', 'Aguardando o primeiro contato') :
       (d.online ? '' : row('Situação', `<span class="tone-critical">${esc(linkOf(d).text)}</span>`)) +
-      (wifi ? row('Rede Wi-Fi', esc(st.ssid ?? '—'), st.channel != null ? `canal ${st.channel}` : '') : '') +
+      (wifi ? row('Rede Wi-Fi', esc(st.ssid ?? 'não informada'), st.channel != null ? `canal ${st.channel}` : '') : '') +
       (st.rssi != null ? row('Sinal', `<span class="bars q${rq.q}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>${rq.word}, <span class="num">${fmtNum(st.rssi)} dBm</span>`) : '') +
-      (net ? row('Latência', `<span class="num">${fmtNum(net.rttAvgMs)} ms</span>${sparkline(net.samples)}`, `ida e volta até o dispositivo; última ${fmtNum(net.rttMs)} ms, pior recente ${fmtNum(net.rttMaxMs)} ms`) : wifi ? row('Latência', '—', 'medida a cada 5 s quando o dispositivo está online pelo Wi-Fi') : '') +
+      (net ? row('Latência', `<span class="num">${fmtNum(net.rttAvgMs)} ms</span>${sparkline(net.samples)}`, `ida e volta até o dispositivo; última ${fmtNum(net.rttMs)} ms, pior recente ${fmtNum(net.rttMaxMs)} ms`) : wifi ? row('Latência', 'ainda sem medida', 'medida a cada 5 s quando o dispositivo está online pelo Wi-Fi') : '') +
       (st.ip ? row('Endereço do dispositivo', `<code>${esc(st.ip)}</code>`) : '') +
       (st.broker ? row('Servidor', `<code>${esc(st.broker)}</code>`, st.autoBroker ? 'encontrado automaticamente na rede' : 'endereço fixo configurado') : '') +
       (st.queued ? row('Alertas aguardando envio', `<span class="num">${fmtNum(st.queued)}</span>`) : '') +
-      row('Firmware', `<span class="num">${esc(st.fw ?? '—')}</span>`) +
+      row('Firmware', st.fw ? `<span class="num">${esc(st.fw)}</span>` : 'não informado') +
       row('Ligado há', `<span class="num">${fmtDuration(st.uptimeS)}</span>`) +
       (st.heap != null ? row('Memória livre', `<span class="num">${fmtNum(st.heap / 1024)} KB</span>`) : ''));
     setHTML($('#dvEnergy'), this.energyHtml(d, st));
@@ -1932,7 +1940,7 @@ views.dispositivo = {
     $('#hpHint').textContent = `Cada padrão vibra nos motores do dispositivo (esquerdo e direito).${st.fw && st.fw < '2.0' ? ' Este firmware é anterior à versão só com motores: atualize para o 2.0.' : ''}${d?.online ? '' : ' O dispositivo precisa estar online.'}`;
     document.querySelectorAll('#hpList [data-haptic]').forEach((b) => { b.disabled = !d?.online; });
     const srv = state.config.server ?? {};
-    /* a placa esta no Wi-Fi mas nao fala com o broker deste PC (IP fixo antigo, outra rede, firewall) */
+    /* a placa está no Wi-Fi, mas não fala com o broker deste PC (IP fixo antigo, outra rede, firewall) */
     const brokerHost = st.broker?.split(':')[0];
     const brokerLost = Boolean(d && st.wstate === 'connected' && (st.mqtt === false
       || (st.mqtt == null && d.source !== 'mqtt' && brokerHost && srv.ips?.length && !srv.ips.includes(brokerHost))));
@@ -1941,12 +1949,12 @@ views.dispositivo = {
       <button class="btn small" type="button" data-cmd="server">Encontrar o servidor automaticamente</button></div>` : '');
     const notifOn = 'Notification' in window && Notification.permission === 'granted';
     setHTML($('#dvPanel'),
-      row('Computador', esc(srv.host ?? '—'), srv.ips?.length ? `endereços ${srv.ips.map(esc).join(', ')}` : '') +
+      row('Computador', esc(srv.host ?? 'não informado'), srv.ips?.length ? `endereços ${srv.ips.map(esc).join(', ')}` : '') +
       cloudRow(this.health, row) +
       (state.config.auth?.password ? row('Login de outros aparelhos', `usuário <code>${esc(state.config.auth.user ?? 'admin')}</code> · senha <code>${esc(state.config.auth.password)}</code>`, 'gerada pelo painel e pedida no primeiro acesso; troque em Conta e acesso. Neste computador o painel abre direto') : '') +
       (srv.mqttPort ? row('Porta MQTT', String(srv.mqttPort), srv.discovery ? 'anunciada na rede para a descoberta automática' : 'descoberta automática desligada') : '') +
       (srv.serial ? row('Cabo USB', `<code>${esc(srv.serial)}</code>`) : '') +
-      row('Quase colisão', `impacto em até 1,5 s ou abaixo de ${fmtNum(nearCm(d?.latest?.proximity))} cm`, 'parede ou pessoa parada ao lado só gera o aviso local, sem ocorrência (firmware 1.5)') +
+      row('Quase colisão', `impacto em até 1,5 s ou abaixo de ${fmtNum(nearCm(d?.latest?.proximity))} cm`, 'parede ou pessoa parada ao lado só gera a vibração local, sem ocorrência') +
       row('Batida', `a partir de ${fmtNum(impactOf(d), 2)} g`, d?.latest?.status?.impactG != null ? 'limiar em uso na placa (calibrável)' : '') +
       row('Sem sinal', `depois de ${fmtNum((state.config.offlineAfterMs ?? 10000) / 1000)} s sem mensagens`));
     this.refreshWifi(d, st);
@@ -1999,7 +2007,7 @@ function cloudRow(h, row) {
 
 /* alertas por e-mail: modo (ativo / desativado / teste), destinatários e últimos envios */
 const EMAIL_STATUS = { sent: ['enviado', 'good'], mock: ['simulado', 'muted'], failed: ['falhou', 'critical'] };
-const EMAIL_TYPE = { FALL: 'Queda', IMPACT: 'Batida', CRASH: 'SOS', SOS: 'SOS', GEOFENCE_EXIT: 'Saída de zona', TEST: 'Teste' };
+const EMAIL_TYPE = { FALL: 'Queda', IMPACT: 'Batida', CRASH: 'Alerta pelo botão', SOS: 'Pedido de ajuda', GEOFENCE_EXIT: 'Saída de zona', TEST: 'Teste' };
 views.dispositivo.loadEmail = async function loadEmail() {
   const res = await fetch('/api/email/status').catch(() => null);
   const st = res?.ok ? await res.json() : null;
@@ -2014,7 +2022,7 @@ views.dispositivo.loadEmail = async function loadEmail() {
     : '<p class="explain" style="margin:0">Nenhum e-mail enviado ainda.</p>';
   setHTML($('#emBody'), st.mode === 'disabled'
     ? `<p class="explain" style="margin:0">Para receber queda, batida forte, pedido de ajuda e saída de zona por e-mail, preencha <code>EMAIL_ENABLED=1</code>, o provedor e <code>ALERT_EMAIL_TO</code> no <code>.env</code> do painel e reinicie o servidor.</p>${recent}`
-    : `<dl class="rows"><dt>Destinatários</dt><dd>${st.recipients.map(esc).join(', ') || '—'}</dd>
+    : `<dl class="rows"><dt>Destinatários</dt><dd>${st.recipients.map(esc).join(', ') || 'nenhum configurado'}</dd>
         <dt>Avisa</dt><dd>queda e batida forte confirmadas, pedido de ajuda e saída de zona segura<span class="hint">no máximo 1 e-mail por tipo a cada ${fmtNum(st.cooldownS / 60)} min; "Estou bem" e quase colisões não geram e-mail</span></dd></dl>
       ${st.problems.length ? `<p class="warn" style="margin-top:12px">Falta configurar: ${st.problems.map(esc).join('; ')}.</p>` : ''}
       <h3 class="em-h">Últimos envios</h3>${recent}`);
@@ -2067,7 +2075,7 @@ document.addEventListener('click', async (e) => {
   if (next) { state.serial = next; scheduleRefresh(); }
 });
 
-/* calibracao assistida: instrucoes, progresso ao vivo (0-30 s) e antes/depois dos limiares */
+/* calibração assistida: instruções, progresso ao vivo (0-30 s) e antes/depois dos limiares */
 views.dispositivo.refreshCalibration = function refreshCalibration(d, st) {
   const live = d?.latest?.calibration;
   const running = Boolean(d?.online && (st.calibrating || (live?.state === 'running' && Date.now() - live.ts < 4000)));
@@ -2091,7 +2099,7 @@ views.dispositivo.refreshCalibration = function refreshCalibration(d, st) {
   if (last?.state === 'failed') {
     result = `<p class="res bad">A última calibração não valeu: só ${fmtNum(last.steps)} passos em ${fmtNum(last.durationS)} s. Ande no seu passo normal durante todo o tempo. Os limiares não mudaram.</p>`;
   } else if (last && (last.state === 'done' || last.state === 'reset')) {
-    const rowsHtml = (k, a, b, unit, dg) => `<tr><th scope="row">${k}</th><td>${a == null ? '—' : `${fmtNum(a, dg)} ${unit}`}</td><td><b>${b == null ? '—' : `${fmtNum(b, dg)} ${unit}`}</b></td></tr>`;
+    const rowsHtml = (k, a, b, unit, dg) => `<tr><th scope="row">${k}</th><td>${a == null ? NONE : `${fmtNum(a, dg)} ${unit}`}</td><td><b>${b == null ? NONE : `${fmtNum(b, dg)} ${unit}`}</b></td></tr>`;
     result = `<p class="cal-title">${last.state === 'reset' ? 'Padrões de fábrica restaurados' : 'Resultado da última calibração'}</p>
       <table class="cal-table"><thead><tr><th></th><th scope="col">Antes</th><th scope="col">Depois</th></tr></thead><tbody>
         ${rowsHtml('Limiar de batida', last.impactBefore, last.impactAfter, 'g', 2)}

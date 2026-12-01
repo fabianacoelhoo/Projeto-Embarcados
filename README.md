@@ -4,7 +4,7 @@
 
 **Colete vestível com ESP32 que sente obstáculos dos dois lados e avisa pela vibração. Ele também percebe quedas e batidas e informa a família em tempo real. As quase colisões viram um mapa das barreiras da cidade.**
 
-Projeto da disciplina **Sistemas Embarcados – CESAR School (2026.1)** · Grupo 19 · firmware 2.0.
+Projeto da disciplina **Sistemas Embarcados, CESAR School (2026.1)** · Grupo 19 · firmware 2.0.
 
 ![Painel do EchoMap: tela Início com a pessoa acompanhada, distâncias dos dois lados, último local e ocorrências recentes](docs/img/telas/inicio.png)
 
@@ -61,7 +61,7 @@ O firmware usa **FreeRTOS** com 7 tarefas divididas nos dois núcleos da ESP32. 
 | Parede ou pessoa parada ao lado | toque curto e suave só naquele lado, sem ocorrência |
 | Algo se aproximando | pulsos que aceleram e ficam mais fortes de 120 cm até 30 cm |
 | Impacto em até 1,5 s, ou menos de 25 cm | vibração dupla forte e ocorrência **Quase colisão** (`NEAR_MISS`) |
-| Queda ou batida forte | pré-alerta de 5 s (LED âmbar e vibração que acelera); sem clique, vira **Queda** ou **Impacto** |
+| Queda ou batida forte | pré-alerta de 5 s (LED âmbar e vibração que acelera); sem clique, vira **Queda detectada** ou **Batida forte detectada** |
 | 1 clique durante o pré-alerta | "Estou bem": cancela e registra como descartado |
 | Botão segurado 1,5 s | pedido de ajuda (SOS) na hora |
 | 2 cliques | **âncora rápida**: zona segura de 100 m por 4 h onde a pessoa está |
@@ -91,7 +91,7 @@ Pinos usados:
 | MPU-6050 (GY-521) | SDA 26 · SCL 27 | I²C, endereço 0x68 |
 | GPS NEO-6M (GY-GPS6MV2) | TX do GPS → 16 · RX do GPS ← 17 | UART2, 9600 baud |
 | Potenciômetro WH148 10 kΩ | cursor → 35 | ADC1 |
-| LED RGB catodo comum | R 21 · G 22 · B 23 | digital, 220–330 Ω em cada cor |
+| LED RGB catodo comum | R 21 · G 22 · B 23 | digital, 220 a 330 Ω em cada cor |
 | Push-button 6×6 mm | 4 | interrupção, pull-up interno |
 | Bateria (prevista) | 34 | ADC1, divisor ainda não montado |
 
@@ -104,8 +104,8 @@ Alimentação: os HC-SR04 e os MV50 ficam no 5 V (VIN). O potenciômetro, o GPS 
 | Módulo de vibração MV50 + capacitor 100 µF | 2 | aviso tátil de cada lado |
 | MPU-6050 (GY-521) | 1 | queda, batida e inclinação |
 | GPS NEO-6M (GY-GPS6MV2) | 1 | posição, zonas seguras e mapa de barreiras |
-| Potenciômetro WH148 10 kΩ | 1 | distância de aviso (20–200 cm) |
-| LED RGB 5 mm + 3 resistores de 220–330 Ω | 1 | estado e modo |
+| Potenciômetro WH148 10 kΩ | 1 | distância de aviso (20 a 200 cm) |
+| LED RGB 5 mm + 3 resistores de 220 a 330 Ω | 1 | estado e modo |
 | Push-button 6×6 mm | 1 | modo, âncora, portal, SOS e "Estou bem" |
 
 <p align="center"><img src="docs/img/montagem-protoboard.jpg" alt="Montagem do circuito na protoboard" width="560"></p>
@@ -270,7 +270,7 @@ Na tela **Mapa**:
 - o mapa de calor tem a cor e a força de cada trecho pelo risco;
 - os marcadores aparecem só nos 5 trechos de maior risco e nos que têm risco 70 ou mais;
 - o período (24 h, 7 dias, 30 dias, Tudo) vale para o mapa, a lista e a exportação;
-- **Exportar Barreiras** baixa GeoJSON ou CSV.
+- **Exportar áreas críticas** baixa GeoJSON ou CSV.
 
 A API equivalente é `GET /api/hotspots` e `GET /api/hotspots/export?format=geojson|csv`. A telemetria bruta é apagada depois de `RETENTION_DAYS` (padrão 30); ocorrências e áreas críticas ficam.
 

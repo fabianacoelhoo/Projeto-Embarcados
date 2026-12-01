@@ -1,4 +1,4 @@
-# Firmware – EchoMap
+# Firmware do EchoMap
 
 | Pasta | Placa | O que faz |
 |---|---|---|
@@ -123,7 +123,7 @@ Acordar é imediato: a primeira amostra com movimento (5 ms) acorda, e a `TaskSe
 | `PATTERN_CONFIRM` | dois toques de 50 ms | alerta cancelado (e, nas próximas fases, âncora e calibração) |
 | localizar | 150 / 150 ms por 4 s | "Vibrar para localizar" no painel |
 
-Prioridade: pré-alerta > aproximação rápida > confirmação > localizar > batimento; o fundo só toca quando nada está tocando naquele lado. **Motores:** dois módulos MV50 nos GPIO 13 (esquerdo) e 14 (direito). O PWM vai a 20 kHz (`MOTOR_PWM_HZ`, fora do audível) e a intensidade 0..1 vira 35–100% de duty (`MOTOR_MIN_DUTY`: abaixo disso o motor não gira).
+Prioridade: pré-alerta > aproximação rápida > confirmação > localizar > batimento; o fundo só toca quando nada está tocando naquele lado. **Motores:** dois módulos MV50 nos GPIO 13 (esquerdo) e 14 (direito). O PWM vai a 20 kHz (`MOTOR_PWM_HZ`, fora do audível) e a intensidade 0..1 vira 35 a 100% de duty (`MOTOR_MIN_DUTY`: abaixo disso o motor não gira).
 
 ### Calibração assistida (firmware 1.7)
 
@@ -188,8 +188,8 @@ Cada clique precisa vir até 0,45 s depois do anterior (`CLICK_GAP_MS`). Lógica
 
 | Modo | RGB | Potenciômetro |
 |---|---|---|
-| RADAR | verde → amarelo → vermelho conforme a proximidade | limiar de detecção (20–200 cm) |
-| SELFTEST | cicla R, G, B e branco | — |
+| RADAR | verde → amarelo → vermelho conforme a proximidade | limiar de detecção (20 a 200 cm) |
+| SELFTEST | cicla R, G, B e branco | nenhum |
 
 Cada lado avisa só pelo seu sensor, com a linguagem háptica abaixo: obstáculo **parado** (parede, pessoa ao lado) dá um pulso curto e suave a cada 0,76 s; algo **se aproximando** dá pulsos que aceleram e ficam mais fortes de 120 cm até 30 cm; aproximação **crítica** (TTC) dá a dupla rápida.
 
@@ -199,7 +199,7 @@ Durante o pré-alerta, 1 clique curto é o "Estou bem" (ver acima), não troca d
 
 Cada ultrassônico tem um `TtcDetector` (`include/ttc_detector.h`):
 
-1. Leitura inválida (0, timeout, fora de 2–400 cm) é ignorada; 3 falhas seguidas zeram a janela (o obstáculo sumiu).
+1. Leitura inválida (0, timeout, fora de 2 a 400 cm) é ignorada; 3 falhas seguidas zeram a janela (o obstáculo sumiu).
 2. Mediana das 3 últimas leituras válidas (descarta eco espúrio).
 3. Janela das últimas 5 medianas: velocidade de aproximação `v = −Δd/Δt` pela reta de mínimos quadrados (cm/s).
 4. `TTC = d / v` quando `v > 15 cm/s`.
@@ -208,7 +208,7 @@ Cada ultrassônico tem um `TtcDetector` (`include/ttc_detector.h`):
 |---|---|
 | TTC ≤ 1,5 s com d ≤ 150 cm (2 leituras seguidas) | `NEAR_MISS` com `"reason":"ttc"`, `ttc` (s) e `v` (cm/s) |
 | leitura ≤ 25 cm em 3 leituras válidas seguidas | `NEAR_MISS` com `"reason":"close"` |
-| 25–120 cm sem aproximação (\|v\| < 15 cm/s): andando ao lado de um muro | **sem ocorrência**; só a vibração suave daquele lado |
+| 25 a 120 cm sem aproximação (\|v\| < 15 cm/s): andando ao lado de um muro | **sem ocorrência**; só a vibração suave daquele lado |
 | mesmo lado de novo | no mínimo 3 s depois (`TTC_COOLDOWN_MS`), e o obstáculo precisa ainda estar perto ou se aproximando |
 
 Todos os valores ficam no `config.h` (`TTC_*`). A telemetria manda `near` = 25 cm (`TTC_CLOSE_CM`), que o painel usa para a faixa crítica.
@@ -245,7 +245,7 @@ O mesmo canal troca o servidor: `servidor auto` na Serial, ou `{"cmd":"server","
 
 ### Teste dos ultrassônicos (`sensores`)
 
-Digite `sensores` na Serial ou clique em **Testar sensores** (painel, tela Ao vivo), com os dois sensores apontados para uma parede a 30–100 cm. Para cada lado o firmware pausa a leitura normal e verifica:
+Digite `sensores` na Serial ou clique em **Testar sensores** (painel, tela Ao vivo), com os dois sensores apontados para uma parede entre 30 e 100 cm. Para cada lado o firmware pausa a leitura normal e verifica:
 - se o pino ECHO fica em nível baixo quando parado (preso em alto = divisor ligado errado);
 - se o eco volta ao disparar o TRIG (3 tentativas) e a que distância;
 - se o eco apareceu no pino do **outro** lado (fios de ECHO trocados entre os sensores);
@@ -263,7 +263,7 @@ O resultado sai na Serial (linhas `[DIAG]`) e em `echomap/<id>/diag`, e o painel
 
 **Servidor automático:** com servidor `auto` (padrão), a placa ouve o anúncio UDP que o dashboard manda na porta 47801 e usa o IP de quem anunciou. O último servidor achado fica salvo, então no próximo boot ela conecta direto; se ele não responder duas vezes, procura de novo. **Firmware 1.4:** com servidor fixo (um IP no `secrets.h` ou salvo antes), se o broker falhar 3 vezes e o painel se anunciar em outro IP, a placa passa para `auto` sozinha e grava isso na NVS. O `status` traz `mq` (`true` quando o MQTT está conectado), e o painel usa isso para mostrar quando a placa está no Wi-Fi mas não alcança o servidor.
 
-**Latência:** `NET_LOW_LATENCY 1` desliga o modem-sleep do Wi-Fi (respostas em milissegundos em vez de 100–300 ms, com ~80 mA a mais); o socket MQTT não usa Nagle; a TaskComms atende rede, comandos e alertas a cada 20 ms. O servidor mede a ida e volta com ping a cada 5 s e mostra na tela Dispositivo.
+**Latência:** `NET_LOW_LATENCY 1` desliga o modem-sleep do Wi-Fi (respostas em milissegundos em vez de 100 a 300 ms, com ~80 mA a mais); o socket MQTT não usa Nagle; a TaskComms atende rede, comandos e alertas a cada 20 ms. O servidor mede a ida e volta com ping a cada 5 s e mostra na tela Dispositivo.
 
 **Comandos do painel** (`echomap/<id>/cmd`, ou JSON pela Serial): `ping` (latência), `locate` (padrão "localizar" por 4 s), `haptic` (`{"pattern":"approach"}`: toca um padrão da linguagem háptica), `calibrate_start` (`{"duration_s":30}`), `calibrate_stop`, `calibrate_reset`, `wifi_scan` (varredura de Wi-Fi agora), `portal` (abre o portal), `wifi` (testa e salva uma rede), `server` (`{"host":"auto"}` ou um IP: onde procurar o servidor), `diag` (teste dos ultrassônicos) e `forget` (esquece a rede). Na Serial também: `vibrar <padrão>`, `calibrar` / `calibrar parar` / `calibrar padrao` e `escanear`.
 

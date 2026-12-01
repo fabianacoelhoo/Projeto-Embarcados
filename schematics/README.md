@@ -1,4 +1,4 @@
-# Esquemático – nó principal
+# Esquemático do nó principal
 
 ![Diagrama de ligações](diagrama-ligacoes.png)
 
@@ -38,9 +38,9 @@ Pinos que **não** podem ser usados: GPIO 6 a 11 (ligados à flash). GPIO 12 dev
 | HC-SR04 direito | VCC / GND | VIN (5 V) / GND | |
 | | TRIG | GPIO 25 | |
 | | ECHO | GPIO 33 | divisor 1 kΩ / 2 kΩ igual ao esquerdo |
-| Potenciômetro WH148 (10 kΩ, rosca M7) | extremos / cursor | 3V3 e GND / GPIO 35 | entrada só-ADC; limiar de detecção 20–200 cm |
+| Potenciômetro WH148 (10 kΩ, rosca M7) | extremos / cursor | 3V3 e GND / GPIO 35 | entrada só-ADC; limiar de detecção 20 a 200 cm |
 | Push-button 6×6 mm | um lado / outro | GPIO 4 / GND | pull-up interno, interrupção na borda de descida |
-| LED RGB 5 mm (catodo comum) | R / G / B | GPIO 21 / 22 / 23 | 220–330 Ω em cada cor; comum no GND |
+| LED RGB 5 mm (catodo comum) | R / G / B | GPIO 21 / 22 / 23 | 220 a 330 Ω em cada cor; comum no GND |
 | Motor de vibração MV50 esquerdo | IN / VCC / GND | GPIO 13 / 5V (VIN) / GND | PWM LEDC canal 0, 20 kHz |
 | Motor de vibração MV50 direito | IN / VCC / GND | GPIO 14 / 5V (VIN) / GND | PWM LEDC canal 2, 20 kHz |
 | GPS NEO-6M (GY-GPS6MV2) | VCC / GND | 3V3 / GND | |
@@ -63,13 +63,13 @@ Os avisos no corpo saem só pelos dois módulos MV50 (firmware 2.0). Cada módul
 3. **Capacitor de 100 µF** (eletrolítico, 10 V ou mais) entre o trilho de 5V e o GND, perto dos motores: segura o pico de corrente na partida do motor e evita que a ESP32 reinicie (brownout). Respeite a polaridade (listra = negativo no GND).
 4. *(Opcional)* **Resistor de 10 kΩ** de cada `IN` para o GND: mantém o motor parado nos primeiros milissegundos do boot, antes de o firmware configurar o PWM.
 
-Ligue o `VCC` dos MV50 no **5V, não no 3V3**: cada motor puxa uns 60–100 mA na partida e o regulador de 3,3 V da placa já alimenta o Wi-Fi, o GPS e o MPU-6050. O sinal de 3,3 V do GPIO basta para o transistor do módulo.
+Ligue o `VCC` dos MV50 no **5V, não no 3V3**: cada motor puxa uns 60 a 100 mA na partida e o regulador de 3,3 V da placa já alimenta o Wi-Fi, o GPS e o MPU-6050. O sinal de 3,3 V do GPIO basta para o transistor do módulo.
 
 | | Valor |
 |---|---|
 | Pinos | GPIO 13 (esquerdo) e GPIO 14 (direito), `PIN_MOTOR_L` / `PIN_MOTOR_R` no `config.h` |
 | PWM | 20 kHz (`MOTOR_PWM_HZ`, fora do audível), 10 bits, canais LEDC 0 e 2 |
-| Intensidade | 0..1 da linguagem háptica vira 35–100% de duty (`MOTOR_MIN_DUTY`: abaixo disso o motor não gira) |
+| Intensidade | 0..1 da linguagem háptica vira 35 a 100% de duty (`MOTOR_MIN_DUTY`: abaixo disso o motor não gira) |
 | Teste | painel → **Dispositivo → Avisos no corpo → Tocar** em cada padrão, ou `vibrar <padrão>` na Serial |
 
 Na mecânica 3D ([`hardware/cad`](../hardware/cad/)), cada MV50 fica na metade interna do suporte "farol", encostado no peito, do mesmo lado do seu HC-SR04.

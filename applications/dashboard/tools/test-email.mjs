@@ -103,7 +103,7 @@ await test('uma falha passageira e depois sucesso grava "sent"', async () => {
 await test('conteúdo: assunto, horário de Recife, link do Google Maps e ambiente interno', () => {
   assert.equal(mapsLink(-8.06335, -34.87112), 'https://maps.google.com/?q=-8.063350,-34.871120');
   const m = buildMessage({ event: ev('FALL', { data: { value: 3.5, tilt: 80 } }), device: { name: 'Ana', online: true, battery: 76, source: 'mqtt' }, where: { lat: -8.06335, lon: -34.87112, ageS: 2 } });
-  assert.match(m.subject, /^\[EchoMap ALERTA\] Queda detectada — 28\/11\/2026,? 11:40:05$/);
+  assert.match(m.subject, /^\[EchoMap ALERTA\] Queda detectada \(28\/11\/2026,? 11:40:05\)$/);
   assert.match(m.text, /Horário: 28\/11\/2026,? 11:40:05 \(horário de Recife\)/);
   assert.match(m.text, /https:\/\/maps\.google\.com\/\?q=-8\.063350,-34\.871120/);
   assert.match(m.html, /<a href="https:\/\/maps\.google\.com\/\?q=-8\.063350,-34\.871120"/);

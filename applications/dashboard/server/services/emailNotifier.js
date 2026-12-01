@@ -55,7 +55,7 @@ export function buildMessage({ event, device = {}, where = null, panelUrl = '' }
   const trig = EMAIL_TRIGGERS[event.type] ?? { title: event.type, severity: event.severity ?? '' };
   const when = formatLocalTime(event.ts);
   const name = device.name || event.deviceId;
-  const subject = `[EchoMap ALERTA] ${trig.title} — ${when}`;
+  const subject = `[EchoMap ALERTA] ${trig.title} (${when})`;
   const d = event.data ?? {};
   const details = [];
   if (event.type === 'FALL' && d.value != null) details.push(`Pico de ${Number(d.value).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} g${d.tilt != null ? `, inclinação de ${Math.round(d.tilt)}°` : ''}`);
@@ -81,7 +81,7 @@ export function buildMessage({ event, device = {}, where = null, panelUrl = '' }
   ].filter(Boolean).join(', ');
 
   const text = [
-    `${trig.title} — ${name}`,
+    `${trig.title}: ${name}`,
     '',
     `Tipo: ${trig.title} (${event.type})`,
     `Gravidade: ${trig.severity}`,
@@ -99,7 +99,7 @@ export function buildMessage({ event, device = {}, where = null, panelUrl = '' }
 <div style="max-width:560px;margin:0 auto;padding:24px 16px">
   <div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:12px;padding:24px">
     <p style="margin:0 0 4px;color:#b91c1c;font-weight:700;font-size:13px">ALERTA ${esc(trig.severity.toUpperCase())}</p>
-    <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#111827">${esc(trig.title)} — ${esc(name)}</h1>
+    <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#111827">${esc(trig.title)}: ${esc(name)}</h1>
     <table role="presentation" style="border-collapse:collapse;font-size:15px;width:100%">
       ${row('Horário', `${esc(when)} <span style="color:#6b7280">(Recife)</span>`)}
       ${details.map((x) => row('Detalhe', esc(x))).join('')}

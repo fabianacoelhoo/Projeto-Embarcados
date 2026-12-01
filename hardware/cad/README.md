@@ -1,4 +1,4 @@
-# EchoMap — cases e suportes vestíveis (CAD)
+# EchoMap: cases e suportes vestíveis (CAD)
 
 Modelos 3D paramétricos (build123d, Python) dos cases do EchoMap, todos **sem parafuso**: snap-fit, catraca e dobradiça viva. Os arquivos para imprimir já estão em `export/stl/` (orientação de impressão) e `export/step/` (cada peça e a montagem).
 
@@ -62,13 +62,13 @@ Todos passam até em PLA, mas use **PETG** nas peças vestíveis (veja abaixo).
 ## Guia de impressão
 
 **Material**
-- **PETG** para tudo que vai no colete. O PLA amolece a 55–60 °C (carro fechado, sol) e as travas perdem a pressão.
+- **PETG** para tudo que vai no colete. O PLA amolece entre 55 e 60 °C (carro fechado, sol) e as travas perdem a pressão.
 - PLA serve para o cartão de tolerância e para protótipos rápidos de encaixe.
 
 | | PLA | PETG |
 |---|---|---|
-| Bico / mesa | 200–210 °C / 60 °C | 230–240 °C / 75–80 °C |
-| Ventoinha | 100 % | 30–50 % (melhor para as camadas aderirem nas travas) |
+| Bico / mesa | 200 a 210 °C / 60 °C | 230 a 240 °C / 75 a 80 °C |
+| Ventoinha | 100 % | 30 a 50 % (melhor para as camadas aderirem nas travas) |
 | Uso | teste de encaixe | peça final |
 
 **Configuração comum:** bico 0,4 mm, **camada 0,2 mm**, **5 perímetros** (parede de 2 mm maciça, onde ficam as travas), 5 camadas de topo e fundo, **preenchimento gyroid de 25 a 40 %**. **Sem suporte em nenhuma peça.**
@@ -77,13 +77,13 @@ Todos passam até em PLA, mas use **PETG** nas peças vestíveis (veja abaixo).
 
 | Peça | Face na mesa | Por quê |
 |---|---|---|
-| Case central — corpo | costas (lado do peito) | travas laterais dobram no plano XY; furos do topo são horizontais pequenos (ponte ≤ 15 mm) |
-| Case central — tampa | face externa | nervuras e saia para cima |
-| Suporte — externa (HC-SR04) | face frontal (furos de 16,4) | furos verticais e redondos; flancos a ≤ 45° |
-| Suporte — interna (MV50) | face do corpo | ganchos da catraca dobram em XY |
-| GPS — case | base (lado da fita) | |
-| GPS — tampa | face externa | |
-| GPS — contraplaca | face do corpo | postes e serrilha para cima |
+| Case central: corpo | costas (lado do peito) | travas laterais dobram no plano XY; furos do topo são horizontais pequenos (ponte ≤ 15 mm) |
+| Case central: tampa | face externa | nervuras e saia para cima |
+| Suporte: externa (HC-SR04) | face frontal (furos de 16,4) | furos verticais e redondos; flancos a ≤ 45° |
+| Suporte: interna (MV50) | face do corpo | ganchos da catraca dobram em XY |
+| GPS: case | base (lado da fita) | |
+| GPS: tampa | face externa | |
+| GPS: contraplaca | face do corpo | postes e serrilha para cima |
 
 Peso estimado (maciço): central 73 g; suporte 71 g cada; GPS 29 g. Com 5 perímetros e 30 % de preenchimento, conte com uns 60 % disso.
 

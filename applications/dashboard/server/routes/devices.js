@@ -9,7 +9,7 @@ const isIpv4 = (s) => /^\d{1,3}(\.\d{1,3}){3}$/.test(s) && s.split('.').every((n
 
 export function buildCommand(body) {
   const cmd = body?.cmd;
-  if (!PANEL_COMMANDS.has(cmd)) return { error: `comando invalido (aceitos: ${[...PANEL_COMMANDS].join(', ')})` };
+  if (!PANEL_COMMANDS.has(cmd)) return { error: `Comando inválido (aceitos: ${[...PANEL_COMMANDS].join(', ')})` };
   if (cmd === 'server') {
     /* onde a placa procura o servidor MQTT: "auto" (descoberta na rede) ou um IP fixo */
     const host = typeof body.host === 'string' && body.host.trim() ? body.host.trim() : 'auto';
@@ -48,7 +48,7 @@ export function registerDeviceRoutes(app, ctx) {
     /* intervalo exato (ex.: leituras em volta de uma ocorrencia): ?from=ms&to=ms, no maximo 1 h */
     if (req.query.from != null && req.query.to != null) {
       const from = Number(req.query.from), to = Math.min(Number(req.query.to), from + 3600000);
-      if (!Number.isFinite(from) || !Number.isFinite(to)) return res.status(400).json({ error: 'from/to invalidos' });
+      if (!Number.isFinite(from) || !Number.isFinite(to)) return res.status(400).json({ error: 'Período inválido: from e to precisam ser números.' });
       return res.json(db.readingsRange(req.params.id, kind, from, to));
     }
     const minutes = Math.min(Number(req.query.minutes ?? 10), 60 * 24 * 7);
@@ -63,7 +63,7 @@ export function registerDeviceRoutes(app, ctx) {
   app.patch('/api/devices/:id', (req, res) => {
     const name = typeof req.body?.name === 'string' ? req.body.name.trim().slice(0, 60) : null;
     const d = hub.renameDevice(req.params.id, name);
-    if (!d) return res.status(404).json({ error: 'dispositivo nao encontrado' });
+    if (!d) return res.status(404).json({ error: 'Dispositivo não encontrado.' });
     res.json(d);
   });
 
@@ -85,7 +85,7 @@ export function registerDeviceRoutes(app, ctx) {
 
   app.post('/api/events/:id/ack', (req, res) => {
     const evt = hub.ackEvent(Number(req.params.id));
-    if (!evt) return res.status(404).json({ error: 'evento nao encontrado' });
+    if (!evt) return res.status(404).json({ error: 'Ocorrência não encontrada.' });
     res.json(evt);
   });
 }

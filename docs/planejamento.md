@@ -4,7 +4,7 @@ As tarefas são acompanhadas nas [Issues](https://github.com/fabianacoelhoo/Proj
 
 Etiquetas: `firmware`, `hardware`, `back-end`, `front-end`, `infra`, `documentação`.
 
-## Concluído até o check point ([issues #1–#8](https://github.com/fabianacoelhoo/Projeto-Embarcados/milestone/1?closed=1))
+## Concluído até o check point ([issues #1 a #8](https://github.com/fabianacoelhoo/Projeto-Embarcados/milestone/1?closed=1))
 
 - [x] Firmware do nó principal com FreeRTOS (7 tasks em 2 núcleos, mutex, fila e semáforo)
 - [x] Leitura dos 2 HC-SR04 com filtro e proteção contra eco cruzado
@@ -29,7 +29,7 @@ Etiquetas: `firmware`, `hardware`, `back-end`, `front-end`, `infra`, `documenta�
 | [#9](https://github.com/fabianacoelhoo/Projeto-Embarcados/issues/9) | Testar a publicação MQTT por Wi-Fi com a placa real (`ENABLE_MQTT 1`) e o dashboard | firmware |
 | [#10](https://github.com/fabianacoelhoo/Projeto-Embarcados/issues/10) | Testar o GPS na placa (posição aparecendo no mapa) | firmware |
 | [#11](https://github.com/fabianacoelhoo/Projeto-Embarcados/issues/11) | Testar queda e batida com o MPU-6050 montado e ajustar os limiares se precisar | firmware |
-| [#24](https://github.com/fabianacoelhoo/Projeto-Embarcados/issues/24) | Motores de vibração MV50 no lugar do aviso sonoro (alerta tátil) — firmware 2.0 | firmware, hardware |
+| [#24](https://github.com/fabianacoelhoo/Projeto-Embarcados/issues/24) | Motores de vibração MV50 no lugar do aviso sonoro (alerta tátil), firmware 2.0 | firmware, hardware |
 | [#12](https://github.com/fabianacoelhoo/Projeto-Embarcados/issues/12) | Assinar `echomap/<id>/cmd` e vibrar o dispositivo por comando do painel | firmware |
 | [#13](https://github.com/fabianacoelhoo/Projeto-Embarcados/issues/13) | Publicar `echomap/<id>/status` (bateria, RSSI, versão) | firmware |
 | [#14](https://github.com/fabianacoelhoo/Projeto-Embarcados/issues/14) | Alimentação por bateria e medição do nível de carga | hardware |

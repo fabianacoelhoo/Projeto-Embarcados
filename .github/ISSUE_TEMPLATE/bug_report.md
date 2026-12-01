@@ -16,8 +16,8 @@ labels: bug
 3.
 
 **Onde**
-- [ ] Firmware (ESP32) — versão (`status` na Serial): 
-- [ ] Servidor / painel — navegador e sistema: 
+- [ ] Firmware (ESP32), versão (`status` na Serial): 
+- [ ] Servidor / painel (navegador e sistema): 
 - [ ] Hardware / cases 3D
 
 **Logs**
