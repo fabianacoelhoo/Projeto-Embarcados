@@ -2196,6 +2196,8 @@ views.dispositivo.refreshWifi = function refreshWifi(d, st) {
 const view = { name: null, impl: null };
 const ROUTES = { '': 'inicio', 'ao-vivo': 'ao-vivo', ocorrencias: 'ocorrencias', alerta: 'alerta', mapa: 'mapa', movimento: 'movimento', dispositivo: 'dispositivo', conta: 'conta' };
 views.conta = account.view;
+/* nome de cada tela na aba do navegador (ajuda a achar o painel entre várias abas) */
+const TITLES = { inicio: 'Início', 'ao-vivo': 'Ao vivo', ocorrencias: 'Ocorrências', alerta: 'Detalhe do alerta', mapa: 'Mapa', movimento: 'Movimento', dispositivo: 'Dispositivo', conta: 'Conta e acesso' };
 
 function route() {
   const [, seg = '', arg] = location.hash.replace(/^#/, '').split('/');
@@ -2205,6 +2207,7 @@ function route() {
   view.impl = views[name];
   const el = $('#view');
   document.body.dataset.view = name;
+  document.title = `${TITLES[name] ?? 'Início'} · EchoMap`;
   el.innerHTML = view.impl.mount(arg);
   document.querySelectorAll('#nav a').forEach((a) => {
     const active = a.dataset.route === name || (name === 'alerta' && a.dataset.route === 'ocorrencias');
