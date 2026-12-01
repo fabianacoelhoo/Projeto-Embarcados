@@ -92,6 +92,18 @@ await test('sem login: API e comandos recusados (401), páginas levam ao login',
   assert.equal((await req('GET', '/api/health')).status, 200);
 });
 
+await test('cabeçalhos de segurança: nosniff, sem iframe e Referrer-Policy em páginas, API e redirecionamentos', async () => {
+  const { req } = await serve();
+  for (const p of ['/', '/login.html', '/api/health', '/api/state']) {
+    const r = await req('GET', p);
+    assert.equal(r.headers['x-content-type-options'], 'nosniff', p);
+    assert.equal(r.headers['x-frame-options'], 'DENY', p);
+    assert.equal(r.headers['content-security-policy'], "frame-ancestors 'none'", p);
+    assert.equal(r.headers['referrer-policy'], 'same-origin', p);
+    assert.equal(r.headers['x-powered-by'], undefined, p);
+  }
+});
+
 await test('login: senha certa abre a API com cookie HttpOnly; errada e usuário inexistente dão 401; logout encerra', async () => {
   const { req } = await serve();
   assert.equal((await req('POST', '/api/login', { body: { user: 'familia', password: 'errada' } })).status, 401);

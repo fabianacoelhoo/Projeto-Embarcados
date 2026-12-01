@@ -53,6 +53,16 @@ export function createApp(ctx) {
 
   const app = express();
   app.disable('x-powered-by');
+  /* cabeçalhos de segurança em todas as respostas, também no notebook (na nuvem o Caddy repete alguns):
+     o navegador não adivinha o tipo dos arquivos, o painel não abre dentro de outro site (clickjacking
+     na tela de login) e o endereço do painel não vai para outros sites (blocos do mapa, links) */
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    res.setHeader('Referrer-Policy', 'same-origin');
+    next();
+  });
   app.use(express.json({ limit: '32kb' }));
 
   /* Quem pode o quê (o mesmo filtro vale para todas as rotas, inclusive as futuras):
