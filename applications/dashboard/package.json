@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Recebe a telemetria do EchoMap (ESP32) via MQTT/Serial e mostra num dashboard para os responsaveis.",
+  "description": "Recebe a telemetria do EchoMap (ESP32) via MQTT/Serial e mostra num painel web para os responsáveis.",
   "scripts": {
     "start": "node --no-warnings=ExperimentalWarning server/index.js",
     "dev": "node --no-warnings=ExperimentalWarning --watch server/index.js",
