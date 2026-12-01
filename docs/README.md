@@ -37,7 +37,7 @@ Tópico: `echomap/<deviceId>/<canal>`, com payload JSON. O `deviceId` identifica
 | `echomap/node1/events` | ESP32 | back-end | `{"event":"NEAR_MISS","side":"L","value":62.0,"reason":"ttc","ttc":0.8,"v":78,"t":6110}` · `{"event":"CRASH","t":9020}` · `{"event":"FALL","value":3.52,"unit":"g","t":7420}` · `{"event":"IMPACT","value":4.10,"unit":"g","t":9050}` · `{"event":"DISMISSED","cause":"FALL","value":3.52,"unit":"g","t":7420}` | implementado |
 | `echomap/node1/location` | ESP32 (GPS) | back-end | `{"lat":-8.059280,"lon":-34.872030,"acc":6.5,"hdop":1.30,"sats":8,"speed":0.12,"t":6000}` | implementado |
 | `echomap/node1/imu` | ESP32 (MPU-6050) | back-end | `{"ax":0.02,"ay":-0.01,"az":0.99,"gx":0.3,"gy":-0.2,"gz":0.1,"gMax":1.01,"tilt":4,"t":5230}` | implementado |
-| `echomap/<id>/status` | ESP32 | back-end | `{"fw":"1.4.0","up":120,"rssi":-60,"ip":"192.168.1.7","ssid":"Casa","broker":"192.168.1.3:1883","auto":true,"mq":true,"q":0}` | implementado (bateria pendente) |
+| `echomap/<id>/status` | ESP32 | back-end | `{"fw":"2.0.0","up":120,"rssi":-60,"ip":"192.168.1.7","ssid":"Casa","broker":"192.168.1.3:1883","auto":true,"mq":true,"q":0}` | implementado (bateria pendente) |
 | `echomap/<id>/pong` | ESP32 | back-end | `{"pong":17,"t":6000}` | implementado (latência) |
 | `echomap/<id>/diag` | ESP32 | back-end | `{"diag":{"L":{"trig":18,"echo":19,"echoOk":true,"cm":62.4},"R":{...}}}` | implementado (teste dos sensores) |
 | `echomap/<id>/calib` | ESP32 | back-end | `{"calib":"running","elapsed":12,"duration":30,"steps":21}` · `{"calib":"done","type":"calibration_result",...}` | implementado (calibração assistida) |
