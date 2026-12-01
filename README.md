@@ -195,7 +195,17 @@ npm run check:all   # tudo: higiene do repositório, sintaxe, npm test e testes 
 npm test            # só o servidor e o painel (10 conjuntos)
 ```
 
-Os testes do firmware rodam no PC, sem a placa. Os comandos `g++` estão em [`esp32-esp8266/README.md`](esp32-esp8266/README.md#testes-no-pc-sem-a-placa).
+### Resumo dos comandos
+
+Todos rodam dentro de `applications/dashboard`:
+
+| Comando                | Para que serve                                    |
+| ---------------------- | ------------------------------------------------- |
+| `npm install`          | instala as dependências                           |
+| `npm start`            | sobe o painel (:3000) e o broker MQTT (:1883)     |
+| `npm run simulate:all` | simula o colete completo, sem a placa             |
+| `npm test`             | testes do servidor e do painel                    |
+| `npm run check:all`    | todas as verificações, incluindo o firmware no PC |
 
 ### 5. Nuvem (opcional)
 
