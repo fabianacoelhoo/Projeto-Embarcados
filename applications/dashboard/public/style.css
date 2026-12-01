@@ -1014,3 +1014,25 @@ label.radio .s { display: block; color: var(--text-3); font-size: var(--t-2xs); 
 html.ro [data-cmd], html.ro [data-usb], html.ro [data-cal], html.ro [data-ack], html.ro [data-anchor], html.ro [data-haptic],
 html.ro [data-host], html.ro [data-zone-del], html.ro [data-place-del], html.ro #wfForm, html.ro #zForm, html.ro #wpForm,
 html.ro #dvName, html.ro #emTest, html.ro #hsS3, html.ro .admin-only, html.ro .zone-add { display: none !important; }
+
+/* ================================================================ impressão */
+/* imprimir (ou salvar em PDF) uma tela, ex.: Ocorrências: só o conteúdo, em cores claras, sem menus nem botões */
+@media print {
+  :root, :root[data-theme] {
+    color-scheme: light;
+    --bg: #FFFFFF; --surface: #FFFFFF; --surface-2: #F1F3F6;
+    --border: rgba(15, 23, 42, 0.14); --border-strong: rgba(15, 23, 42, 0.24);
+    --text: #0F172A; --text-2: #334155; --text-3: #475569;
+    --primary: #2348C5; --primary-soft: rgba(35, 72, 197, 0.08);
+    --good: #047857; --warn: #A3520A; --crit: #C8352E;
+    --good-soft: rgba(5, 150, 105, 0.10); --warn-soft: rgba(217, 119, 6, 0.12); --crit-soft: rgba(220, 74, 63, 0.10);
+    --left: #3D65DB; --right: #334155;
+  }
+  .rail, .statusbar, .toast, .skip, .noscript, .head-actions, .alert-band .acts,
+  .btn, button.quiet, .icon-btn, .seg, .chips, .leaflet-control-container { display: none !important; }
+  .shell { display: block; min-height: 0; }
+  .main-inner { padding: 0; }
+  .view { max-width: none; }
+  .panel, .alert-band, .place-band, .list > li { break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; }
+}
