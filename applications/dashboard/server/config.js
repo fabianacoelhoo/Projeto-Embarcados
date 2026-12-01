@@ -4,6 +4,12 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+/* versão do painel lida do package.json: npm_package_version só existe quando o servidor sobe pelo npm
+   (no Docker ele roda direto com node e a variável fica vazia) */
+export const VERSION = (() => {
+  try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version ?? null; } catch { return null; }
+})();
+
 const defaults = {
   httpPort: 3000,
   defaultDeviceId: 'node1',

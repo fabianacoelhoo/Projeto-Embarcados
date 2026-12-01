@@ -2,7 +2,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
-import config, { ROOT } from './config.js';
+import config, { ROOT, VERSION } from './config.js';
 import { openDb } from './db.js';
 import { Hub } from './hub.js';
 import { startMqtt } from './sources/mqtt.js';
@@ -110,7 +110,7 @@ const health = () => {
     devicesOnline: hub.listDevices().filter((d) => d.online).length,
     cloudBridge: (({ enabled, connected, url, queuedEvents, sent, lastError, problem }) => ({ enabled, connected, url, queuedEvents, sent, lastError, problem }))(cloud.status()),
     s3Backup: s3 ? { configured: true, last: s3.status().last?.ts ?? null } : { configured: false },
-    version: process.env.npm_package_version ?? null,
+    version: VERSION,
   };
 };
 
