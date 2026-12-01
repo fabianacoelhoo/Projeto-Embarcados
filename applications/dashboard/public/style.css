@@ -29,8 +29,24 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2)
 .noscript { margin: 0; padding: var(--s-3) var(--s-4); background: var(--warn-soft); color: var(--text); font-size: var(--t-sm); text-align: center; border-bottom: 1px solid var(--border); }
 ::selection { background: var(--primary-soft); }
 
+/* ANTES */
 .ic { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
+/* DEPOIS */
+/* traço padrão dos ícones de linha (reutilizado por vários componentes abaixo) */
+.ic,
+.nav svg,
+.icon-btn svg,
+.btn svg,
+.map-hud svg,
+.u-acts .quiet .ic {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ic { width: 18px; height: 18px; flex: none; }
 /* ================================================================ estrutura */
 .shell { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: 100vh; }
 
@@ -50,7 +66,7 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2)
 .nav a:hover { background: var(--surface-2); color: var(--text); }
 .nav a[aria-current="page"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border); }
 .nav a[aria-current="page"] svg { stroke: var(--primary); }
-.nav svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+nav svg { width: 20px; height: 20px; flex: none; }
 .nav .count {
   margin-left: auto; min-width: 22px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); display: inline-flex;
   align-items: center; justify-content: center; background: var(--crit); color: var(--on-crit); font-size: var(--t-2xs); font-weight: 600;
@@ -118,7 +134,7 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2)
   border: 1px solid transparent; background: none; color: var(--text-2); cursor: pointer;
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--text); }
-.icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn svg { width: 18px; height: 18px; }
 .i-sun { display: none; }
 :root[data-theme="dark"] .i-sun { display: block; }
 :root[data-theme="dark"] .i-moon { display: none; }
