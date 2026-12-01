@@ -361,6 +361,13 @@ Atualizado em 30/11/2026 (firmware 2.0).
 | Cases 3D sem parafuso | modelados e validados; falta imprimir e conferir as medidas dos módulos |
 | Bateria (3,7 V + TP4056 + MT3608) e medição no GPIO 34 | não montada; a regra de bateria baixa já existe no servidor |
 
+**Legenda da coluna Situação:**
+
+- **pronto**: implementado e funcionando;
+- **pronto, testado no PC**: a lógica tem testes automáticos que rodam sem a placa;
+- **no ar quando o Lab está ligado**: depende do AWS Academy Learner Lab ativo;
+- **não montada / falta imprimir**: item previsto, ainda sem montagem física.
+
 ## Glossário
 
 **Hardware e eletrônica**
