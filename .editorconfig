@@ -1,0 +1,26 @@
+# EchoMap - estilo dos arquivos para qualquer editor (VS Code: extensão EditorConfig).
+# O fim de linha fica com o .gitattributes (LF no repositório, nativo na cópia de trabalho).
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Python (CAD, diagramas): 4 espaços, como no código atual
+[*.py]
+indent_size = 4
+
+# Markdown: dois espaços no fim da linha podem ser quebra de linha
+[*.md]
+trim_trailing_whitespace = false
+
+# Arquivos gerados ou de terceiros: não mexer
+[{**/vendor/**,hardware/cad/export/**,package-lock.json}]
+charset = unset
+indent_style = unset
+indent_size = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
