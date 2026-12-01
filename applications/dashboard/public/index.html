@@ -4,6 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#F7F8FA">
+  <script>
+    /* tema salvo aplicado antes da primeira pintura: sem piscar claro ao abrir no escuro (o app.js confirma depois) */
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('echomap.theme'); } catch (e) { /* sem armazenamento */ }
+      if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+      if (t === 'dark') document.querySelector('meta[name="theme-color"]').content = '#0B0E14';
+    })();
+  </script>
   <title>EchoMap</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%232348C5'/%3E%3Cpath d='M9.5 9.5a9 9 0 0 0 0 13M22.5 9.5a9 9 0 0 1 0 13' fill='none' stroke='%232348C5' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preload" href="/vendor/fonts/sans/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
