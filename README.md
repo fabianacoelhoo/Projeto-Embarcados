@@ -139,6 +139,11 @@ No celular, a navegação vai para abas embaixo, e no Mapa o painel lateral fica
 </details>
 
 ## Como rodar
+> **Antes de começar, tenha em mãos:**
+> - o colete montado (ou use o simulador, que dispensa a placa);
+> - um cabo USB-C **de dados**, e não só de carga;
+> - uma rede Wi-Fi de **2,4 GHz**, porque a ESP32 não enxerga 5 GHz;
+> - o computador do painel na mesma rede do colete.
 
 ### O que instalar
 
