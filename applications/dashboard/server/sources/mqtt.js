@@ -111,6 +111,8 @@ export async function startMqtt(hub, cfg) {
         devicesConnected: [...links.values()].filter((n) => n > 0).length,
         bridgeConnected: [...(broker.clients ? Object.keys(broker.clients) : [])].some(isBridgeClient),
       }),
+      /* desligamento limpo: para de aceitar conexões e encerra os clientes (placas e ponte) */
+      close: () => new Promise((resolve) => { server.close(); broker.close(() => resolve()); }),
     };
   }
 
@@ -131,7 +133,11 @@ export async function startMqtt(hub, cfg) {
       hub.ingest({ deviceId, channel, payload, source: 'mqtt' });
     });
     hub.commandSenders.push((deviceId, command) => client.publish(`${prefix}/${deviceId}/cmd`, JSON.stringify(command)));
-    return { handleStream: null, status: () => ({ mode: 'external', listening: client.connected, url: cfg.externalUrl.replace(/\/\/[^@/]*@/, '//') }) };
+    return {
+      handleStream: null,
+      status: () => ({ mode: 'external', listening: client.connected, url: cfg.externalUrl.replace(/\/\/[^@/]*@/, '//') }),
+      close: () => new Promise((resolve) => client.end(false, {}, () => resolve())),
+    };
   }
-  return { handleStream: null, status: () => ({ mode: 'off', listening: false }) };
+  return { handleStream: null, status: () => ({ mode: 'off', listening: false }), close: async () => {} };
 }

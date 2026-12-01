@@ -175,8 +175,9 @@ const onListening = () => {
   if (cs.enabled && !cs.problem) console.log(`[NUVEM] Ponte local -> nuvem ligada para ${cs.url} (o painel local não depende dela).`);
   else if (!cs.enabled && config.mode !== 'cloud') console.log('[NUVEM] Ponte para a nuvem desligada (preencha CLOUD_MQTT_URL, CLOUD_MQTT_USER e CLOUD_MQTT_PASS no .env para espelhar na AWS).');
   if (s3) console.log(`[S3] Cópia das áreas críticas em s3://${s3cfg.bucket}/${s3cfg.prefix}${s3cfg.everyMs ? ` a cada ${s3cfg.everyMs / 3600000} h` : ' (só pelo botão do Mapa)'}.`);
-  if (config.mqtt.embeddedBroker) startDiscovery(config.discovery, { mqttPort: config.mqtt.port, httpPort: config.httpPort });
+  if (config.mqtt.embeddedBroker) stopDiscovery = startDiscovery(config.discovery, { mqttPort: config.mqtt.port, httpPort: config.httpPort });
 };
+let stopDiscovery = null;
 /* HOST=:: na nuvem; sem HOST o Node escolhe (dual-stack quando a máquina tem IPv6) */
 server.once('listening', onListening);
 server.on('error', (err) => {
@@ -190,5 +191,33 @@ server.on('error', (err) => {
 });
 if (config.host) server.listen(config.httpPort, config.host);
 else server.listen(config.httpPort);
+
+/* ---------------- Desligamento limpo ---------------- */
+/* docker stop (SIGTERM) e Ctrl+C (SIGINT): fecha as conexões e o banco antes de sair, em vez de o Docker
+   matar o processo depois de 10 s com o WAL do SQLite aberto. Se algo travar, sai à força em 5 s. */
+let stopping = false;
+const shutdown = async (signal) => {
+  if (stopping) return;
+  stopping = true;
+  console.log(`[HTTP] ${signal} recebido: encerrando...`);
+  setTimeout(() => { console.warn('[HTTP] Encerramento demorou mais de 5 s; saindo assim mesmo.'); process.exit(1); }, 5000).unref();
+  try {
+    clearInterval(hub.watchdog); clearInterval(hub.pinger); clearInterval(hub.purger);
+    stopDiscovery?.();
+    usb.stop();
+    cloud.stop();
+    s3?.stop();
+    for (const ws of [...wss.clients, ...mqttWss.clients]) ws.terminate();
+    server.closeAllConnections?.();
+    await Promise.all([new Promise((resolve) => server.close(() => resolve())), mqttCtl?.close?.()]);
+    db.raw.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    db.raw.close();
+  } catch (err) {
+    console.error(`[HTTP] Erro ao encerrar: ${err.message}`);
+  }
+  process.exit(0);
+};
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));
 
 export { ROOT };
