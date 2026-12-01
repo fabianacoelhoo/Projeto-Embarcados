@@ -10,6 +10,7 @@
 | Fotos do GPS e do acelerômetro | [`componentes/`](componentes/) |
 | Painel na nuvem (EC2 da AWS com Docker e HTTPS) | [`aws-deploy.md`](aws-deploy.md) |
 | Planejamento até a entrega final | [`planejamento.md`](planejamento.md) |
+| Relatório final (SBC, PDF e LaTeX para o Overleaf) | [`relatorio-final/`](relatorio-final/) |
 | Relatório do check point | [`checkpoint/`](checkpoint/) |
 | Esquemático e tabela de pinos | [`../schematics/`](../schematics/) |
 | Cases e suportes do colete (3D) | [`../hardware/cad/`](../hardware/cad/) |

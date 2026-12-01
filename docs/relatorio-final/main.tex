@@ -1,0 +1,594 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{graphicx,url}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\sloppy
+
+% ---------------------------------------------------------------- código no apêndice
+\lstset{
+  basicstyle=\ttfamily\scriptsize,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  breakatwhitespace=false,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=6pt,
+  frame=single,
+  rulecolor=\color{gray!60},
+  commentstyle=\color{gray!70!black},
+  keywordstyle=\bfseries,
+  showstringspaces=false,
+  tabsize=2,
+  extendedchars=true,
+  inputencoding=utf8,
+  literate=
+    {á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1 {Ã}{{\~A}}1
+    {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ô}{{\^o}}1
+    {õ}{{\~o}}1 {ú}{{\'u}}1 {ç}{{\c c}}1 {·}{{$\cdot$}}1
+}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\title{EchoMap: colete vestível com ESP32 para percepção de\\
+obstáculos, detecção de quedas e mapeamento de barreiras urbanas}
+
+\author{Amanda Montarroios\inst{1}, Bruno Assunção\inst{1}, Carlos Espósito\inst{1},\\
+  Fabiana Souza Leão\inst{1}, Felipe Marques\inst{1}, Jerônimo Barbosa\inst{1},\\
+  Mateus Ribeiro\inst{1}}
+
+\address{CESAR School -- Recife -- PE -- Brasil
+  \email{\{amo,bas,ceec,fcsls,fmmo,jbr2,mar2\}@cesar.school}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+  This paper presents EchoMap, a wearable vest based on the ESP32 for people
+  with visual impairment, children with reduced environmental perception and
+  older adults. Two ultrasonic sensors estimate the time to collision with
+  obstacles on each side and two vibration motors warn the user locally,
+  without network dependency. An accelerometer detects falls and strong
+  impacts, a GPS tracks safe zones, and every event is sent through MQTT to a
+  web dashboard for caregivers, which also builds a heat map of urban
+  barriers. The firmware runs on FreeRTOS with seven tasks; 95 automated
+  firmware checks and 88 server checks pass, and a cloud copy runs on AWS
+  over IPv4 and IPv6.
+\end{abstract}
+
+\begin{resumo}
+  Este artigo apresenta o EchoMap, um colete vestível baseado no ESP32 para
+  pessoas com deficiência visual, crianças com dificuldade de percepção do
+  ambiente e idosos. Dois sensores ultrassônicos estimam o tempo até a
+  colisão com obstáculos de cada lado, e dois motores de vibração avisam o
+  usuário no próprio corpo, sem depender de rede. Um acelerômetro detecta
+  quedas e batidas, um GPS acompanha zonas seguras, e cada ocorrência segue
+  por MQTT para um painel web dos responsáveis, que também gera um mapa de
+  calor das barreiras da cidade. O firmware usa FreeRTOS com sete tarefas;
+  95 verificações automáticas do firmware e 88 do servidor são aprovadas, e
+  uma cópia na nuvem roda na AWS em IPv4 e IPv6.
+\end{resumo}
+
+% =================================================================
+\section{Introdução}
+
+Uma pessoa com deficiência visual, uma criança com dificuldade de perceber o
+ambiente ou um idoso pode esbarrar em um obstáculo, cair ou se afastar de um
+lugar seguro sem que ninguém perceba na hora. A bengala longa alcança o chão à
+frente do usuário, mas não detecta o retrovisor de um carro, um galho na altura
+do peito ou uma bicicleta que se aproxima pela lateral. As quedas, por sua vez,
+são um problema de saúde pública: segundo a Organização Mundial da Saúde, elas
+são a segunda principal causa de mortes por lesões não intencionais no mundo, e
+os idosos são o grupo mais afetado \cite{who:falls}.
+
+Dentro do tema \emph{Tecnologias Assistivas} proposto na disciplina de Sistemas
+Embarcados da CESAR School, este trabalho apresenta o \textbf{EchoMap}, um
+colete vestível baseado no microcontrolador ESP32. O nome reúne as duas metades
+do projeto: o \emph{eco}, usado pelos sensores ultrassônicos para medir
+distâncias, e o \emph{mapa}, que agrega os locais onde as quase colisões se
+repetem. O sistema tem três objetivos:
+
+\begin{enumerate}
+  \item \textbf{proteger na hora, sem depender de internet}: dois sensores
+  ultrassônicos, um em cada ombro, medem a distância até o que está à esquerda
+  e à direita, e um motor de vibração do mesmo lado avisa o usuário, com
+  intensidade que cresce conforme o obstáculo se aproxima;
+  \item \textbf{manter a família informada}: quedas, batidas, pedidos de
+  ajuda e saídas de zonas seguras chegam em segundos a um painel web e
+  por e-mail;
+  \item \textbf{mostrar onde a cidade é perigosa}: cada quase colisão com
+  posição de GPS alimenta um mapa de calor, e os trechos com ocorrências
+  repetidas viram áreas críticas exportáveis em GeoJSON ou CSV.
+\end{enumerate}
+
+As principais contribuições são: (i) um detector de quase colisão baseado no
+tempo até o impacto (TTC), que diferencia um obstáculo parado de um que se
+aproxima; (ii) uma linguagem háptica com sete padrões de vibração; (iii) a
+detecção de quedas com confirmação pela postura e um pré-alerta de 5~s que o
+próprio usuário pode cancelar; (iv) uma arquitetura em que o colete funciona
+sozinho, o computador local é o sistema principal e a nuvem é uma cópia
+opcional, acessível em IPv4 e IPv6.
+
+O restante do artigo está organizado assim: a Seção~\ref{sec:fundamentos}
+apresenta os conceitos usados; a Seção~\ref{sec:metodologia} descreve o
+hardware, o firmware, a comunicação, o servidor, a nuvem e a mecânica; a
+Seção~\ref{sec:resultados} apresenta os testes e os resultados; e a
+Seção~\ref{sec:conclusao} conclui e indica os trabalhos futuros. O
+Apêndice~\ref{sec:apendice} traz os principais trechos de código.
+
+% =================================================================
+\section{Fundamentação}\label{sec:fundamentos}
+
+\subsection{Distância por ultrassom e tempo até a colisão}
+
+O sensor HC-SR04 emite um pulso sonoro de 40~kHz e mantém o pino ECHO em nível
+alto pelo tempo que o eco leva para voltar. A distância é obtida por
+$d = v_{som}\,t/2$, com alcance útil de 2 a 400~cm. Medir apenas a distância,
+porém, não distingue uma parede ao lado do usuário de uma bicicleta vindo em
+sua direção. Para isso, o EchoMap usa o \emph{tempo até a colisão} (TTC),
+conceito clássico no estudo da percepção de movimento \cite{lee:1976}: com a
+velocidade de aproximação $v$ estimada a partir de leituras sucessivas, o TTC é
+$d/v$. Um TTC pequeno indica risco real, mesmo que a distância ainda seja
+grande.
+
+\subsection{Detecção de quedas com acelerômetro}
+
+Detectores de queda baseados em limiar analisam o módulo da aceleração medida
+por um acelerômetro triaxial \cite{bourke:2007}. Uma queda típica tem três
+fases: uma fase de queda livre, em que o módulo cai bem abaixo de 1~$g$; um
+impacto, com pico acima de alguns $g$; e uma postura final diferente da
+inicial, em geral deitada \cite{noury:2007}. Usar só o pico de impacto gera
+falsos positivos em pulos, corridas e degraus, por isso o EchoMap combina as
+três fases. O sensor usado é o MPU-6050 \cite{invensense:mpu6050}.
+
+\subsection{MQTT e FreeRTOS}
+
+O MQTT é um protocolo de mensagens leve, no modelo publicar/assinar: os
+dispositivos publicam em \emph{tópicos} e um intermediário (\emph{broker})
+entrega as mensagens a quem assina \cite{oasis:mqtt311}. O FreeRTOS é um
+sistema operacional de tempo real que divide o firmware em tarefas com
+prioridade própria e oferece filas, semáforos e \emph{mutexes} para a
+comunicação entre elas \cite{barry:freertos}. O ESP32 tem dois núcleos,
+Wi-Fi e Bluetooth integrados \cite{espressif:esp32}, o que permite separar as
+tarefas de tempo real das tarefas de rede.
+
+% =================================================================
+\section{Metodologia e arquitetura do sistema}\label{sec:metodologia}
+
+\subsection{Visão geral}
+
+A Figura~\ref{fig:arquitetura} mostra a arquitetura em quatro blocos. No
+\emph{colete}, a ESP32 lê os sensores e aciona os motores no mesmo ciclo, sem
+esperar a rede. As leituras e ocorrências viram mensagens JSON e seguem, ao
+mesmo tempo, por Wi-Fi (MQTT) e pelo cabo USB (Serial) até o \emph{servidor
+local}, um computador que executa o broker MQTT, as regras de alerta e o banco
+de dados. O \emph{painel web} recebe tudo em tempo real. Opcionalmente, uma
+ponte copia os dados para uma instância na nuvem (AWS), que permite acompanhar
+o colete de qualquer lugar.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figuras/arquitetura.png}
+\caption{Arquitetura do EchoMap: colete, ESP32 com FreeRTOS, servidor local e
+responsáveis.}
+\label{fig:arquitetura}
+\end{figure}
+
+\subsection{Hardware}
+
+O circuito usa uma placa ESP32 DevKit de 38 pinos (chip ESP32-D0WD-V3, 4~MB de
+\emph{flash}, conversor USB-serial CP2102), alimentada hoje pelo USB-C. A
+Tabela~\ref{tab:componentes} lista os componentes e os pinos. Os HC-SR04 são
+alimentados em 5~V, por isso o sinal ECHO passa por um divisor de tensão de
+1~k$\Omega$/2~k$\Omega$, que reduz 5~V para cerca de 3,3~V, o máximo
+aceito pela ESP32. Os módulos de vibração MV50 já incluem transistor e diodo
+de proteção: o GPIO envia apenas um sinal PWM de 20~kHz, acima da faixa
+audível, e um capacitor de 100~$\mu$F junto aos motores absorve o pico de
+corrente na partida, evitando reinícios por queda de tensão. O MPU-6050 usa o
+barramento I$^2$C nos GPIO 26 e 27, porque os pinos padrão (21 e 22) estão
+ocupados pelo LED RGB. O GPS NEO-6M \cite{ublox:neo6} envia frases NMEA pela
+UART2 a 9600~baud.
+
+\begin{table}[ht]
+\centering
+\caption{Componentes do colete e ligações na ESP32.}
+\label{tab:componentes}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l c L@{}}
+\toprule
+\textbf{Componente} & \textbf{Pinos (GPIO)} & \textbf{Função} \\
+\midrule
+2$\times$ HC-SR04 + divisor 1~k$\Omega$/2~k$\Omega$ & 18/19 (esq.), 25/33 (dir.) & distância à esquerda e à direita \\
+2$\times$ módulo de vibração MV50 & 13 (esq.), 14 (dir.) & aviso tátil, PWM de 20~kHz \\
+MPU-6050 (GY-521) & 26 (SDA), 27 (SCL) & queda, batida e inclinação (I$^2$C) \\
+GPS NEO-6M (GY-GPS6MV2) & 16 (RX2), 17 (TX2) & posição e zonas seguras (UART2) \\
+Potenciômetro 10~k$\Omega$ & 35 & distância de aviso (20 a 200~cm) \\
+LED RGB (catodo comum) & 21, 22, 23 & estado e modo \\
+Push-button & 4 & modo, âncora, portal, SOS e ``Estou bem'' \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+A Figura~\ref{fig:circuito} mostra o diagrama de ligações, gerado
+automaticamente a partir dos pinos definidos no firmware, e a montagem em
+protoboard. Uma bateria de 3,7~V com carregador TP4056 e conversor elevador
+MT3608 está prevista, com o GPIO 34 reservado para medir sua tensão, mas
+ainda não foi montada.
+
+\begin{figure}[ht]
+\centering
+\begin{minipage}[c]{0.63\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{figuras/diagrama-ligacoes.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.33\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{figuras/montagem-protoboard.jpg}
+\end{minipage}
+\caption{Diagrama de ligações do nó principal (esquerda) e montagem do
+circuito em protoboard (direita).}
+\label{fig:circuito}
+\end{figure}
+
+\subsection{Firmware}
+
+O firmware (versão 2.0.0) foi escrito em C++ com o \emph{framework} Arduino,
+no PlatformIO, e é organizado em sete tarefas do FreeRTOS
+(Tabela~\ref{tab:tarefas}). O núcleo 1 concentra o tempo real dos sensores e
+da vibração; o núcleo 0 cuida do acelerômetro, do botão, do GPS e da rede. A
+tarefa do acelerômetro fica no núcleo 0 para não interromper a medição do
+pulso de eco dos ultrassônicos no núcleo 1. Um \emph{mutex} protege o estado
+compartilhado, uma fila leva os eventos até a tarefa de comunicação e um
+semáforo binário, liberado pela interrupção do botão, acorda a tarefa
+correspondente.
+
+\begin{table}[ht]
+\centering
+\caption{Tarefas do FreeRTOS no firmware 2.0.}
+\label{tab:tarefas}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l c c c L@{}}
+\toprule
+\textbf{Tarefa} & \textbf{Núcleo} & \textbf{Prior.} & \textbf{Período} & \textbf{Função} \\
+\midrule
+TaskSensors & 1 & 2 & 60 ms & lê os dois HC-SR04 alternados, filtra e calcula o TTC \\
+TaskHaptic & 1 & 1 & 10 ms & toca os padrões da linguagem háptica nos motores \\
+TaskStatusLed & 1 & 1 & 20 ms & cor e pulsação do LED RGB \\
+TaskImu & 0 & 3 & 5 ms & MPU-6050 a 200 Hz: queda, batida, inclinação, pré-alerta \\
+TaskButton & 0 & 2 & interrupção & gestos de 1, 2 e 3 cliques e SOS \\
+TaskGps & 0 & 1 & 20 ms & decodifica as frases NMEA (TinyGPSPlus) \\
+TaskComms & 0 & 1 & 20 ms & Wi-Fi, MQTT, Serial, comandos e envio dos dados \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Quase colisão por TTC.} Os dois sensores são disparados um de cada
+vez, com 30~ms de intervalo, para que o eco de um não seja recebido pelo
+outro. Para cada lado, leituras inválidas são descartadas, a mediana das três
+últimas leituras válidas elimina ecos espúrios e uma reta de mínimos
+quadrados sobre as cinco últimas medianas fornece a velocidade de
+aproximação $v$. Quando $v > 15$~cm/s, calcula-se $\mathrm{TTC} = d/v$. A
+ocorrência de quase colisão (\texttt{NEAR\_MISS}) é gerada quando o TTC fica
+abaixo de 1,5~s com $d \le 150$~cm em duas leituras seguidas, ou quando a
+distância fica abaixo de 25~cm em três leituras seguidas. Um obstáculo
+parado entre 25 e 120~cm, como um muro ao lado da calçada, gera apenas uma
+vibração suave daquele lado, sem ocorrência.
+
+\paragraph{Linguagem háptica.} A tarefa de vibração separa \emph{o que} avisar
+de \emph{como} avisar. Sete padrões têm significado próprio: obstáculo parado
+(pulso curto e suave), aproximação (pulsos que aceleram de 120 até 30~cm),
+aproximação rápida (pulso duplo forte), pré-alerta, batimento periódico de
+``sistema ok'', confirmação e localização. A intensidade de 0 a 1 é
+convertida em 35 a 100\% de ciclo de trabalho do PWM.
+
+\paragraph{Queda, batida e inclinação.} O MPU-6050 é lido a 200~Hz, para não
+perder o pico de pancadas que duram poucos milissegundos. No início, com o
+colete parado, o firmware mede a gravidade e a usa como referência de
+``em pé''. Uma \textbf{queda} (\texttt{FALL}) exige queda livre (módulo abaixo
+de 0,5~$g$ por pelo menos 60~ms), seguida de impacto de pelo menos 2~$g$ em
+até 1~s e, 2~s depois, inclinação média de pelo menos 45° em relação à
+referência. Uma \textbf{batida} (\texttt{IMPACT}) é um pico de pelo menos
+3~$g$ sem queda livre antes, ou de 5~$g$ mesmo continuando de pé. A
+confirmação pela postura evita que pulos, corridas e degraus, que também têm
+fase ``sem peso'' e pisada forte, gerem alarmes falsos.
+
+\paragraph{Pré-alerta ``Estou bem''.} Uma queda ou batida não vai direto para
+o painel. Uma máquina de estados (\texttt{IDLE} $\rightarrow$
+\texttt{PRE\_ALERT} $\rightarrow$ \texttt{CONFIRMED\_ALERT} ou
+\texttt{CANCELLED\_BY\_USER}) abre 5~s de pré-alerta, com LED âmbar e
+vibração que acelera. Um clique no botão cancela o alarme e o painel recebe
+apenas um registro informativo (\texttt{DISMISSED}); sem clique, o alerta é
+confirmado.
+
+\paragraph{Outros serviços.} O botão reconhece gestos: um clique troca o modo,
+dois cliques criam uma \emph{âncora rápida} (zona segura de 100~m por 4~h no
+local atual), três cliques abrem um portal Wi-Fi para configurar a rede pelo
+celular, e segurar por 1,5~s envia um pedido de ajuda. Depois de 2~min
+parado, o colete entra em economia de energia: os ultrassônicos passam para
+uma leitura por segundo e o Wi-Fi para o modo de baixo consumo, e o primeiro
+movimento detectado o acorda. Uma calibração assistida de 30~s, com o
+usuário andando, ajusta o limiar de batida ao passo da pessoa e a histerese
+ao ruído dos sensores, calculando média e desvio padrão em memória constante
+pelo método de Welford \cite{welford:1962}. Por fim, quando o GPS fica sem
+posição (por exemplo, em ambiente interno), o colete envia as três redes Wi-Fi
+mais fortes, e o servidor reconhece locais já cadastrados por essa assinatura.
+
+\subsection{Comunicação}
+
+Todas as mensagens são JSON, uma por linha, e seguem por dois caminhos
+simultâneos: MQTT sobre Wi-Fi, nos tópicos
+\texttt{echomap/<id>/<canal>}, e a porta Serial do cabo USB; com os dois
+ativos, o servidor descarta as duplicatas. A Tabela~\ref{tab:topicos} resume
+os principais canais. O colete encontra o servidor sozinho na rede local,
+ouvindo um anúncio UDP na porta 47801, o que dispensa digitar o IP do
+computador. Só o servidor pode publicar no tópico de comandos
+(\texttt{echomap/<id>/cmd}), e o broker pode exigir usuário e senha. Eventos que
+não chegam ao broker ficam guardados no colete e são reenviados na reconexão.
+
+\begin{table}[ht]
+\centering
+\caption{Principais canais MQTT (tópico \texttt{echomap/<id>/<canal>}).}
+\label{tab:topicos}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l l L@{}}
+\toprule
+\textbf{Canal} & \textbf{Frequência} & \textbf{Conteúdo} \\
+\midrule
+\texttt{telemetry} & 5 por segundo & distâncias filtradas e brutas, intensidade dos motores, modo, limiar \\
+\texttt{imu} & 5 por segundo & aceleração, giro, pico desde a última mensagem e inclinação \\
+\texttt{location} & 1 por segundo (com \emph{fix}) & latitude, longitude, precisão estimada, satélites \\
+\texttt{events} & na hora & \texttt{NEAR\_MISS}, \texttt{FALL}, \texttt{IMPACT}, \texttt{DISMISSED}, \texttt{CRASH}, âncora \\
+\texttt{status} & a cada 5 s & versão, memória, energia, limiares, rede e estado do MQTT \\
+\texttt{cmd} & sob demanda & comandos do servidor: localizar, vibrar, calibrar, Wi-Fi, diagnóstico \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Servidor e painel web}
+
+O servidor foi desenvolvido em Node.js~22 com Express, WebSocket e o broker
+MQTT Aedes embutido, e grava leituras, ocorrências, zonas seguras, usuários e
+sessões em SQLite. Ele aplica as regras de alerta (saída de zona segura,
+âncora rápida, dispositivo sem sinal) e envia e-mails para quedas, batidas,
+pedidos de ajuda e saídas de zona, com intervalo mínimo entre repetições. O
+acesso ao painel exige login fora do próprio computador, com senhas
+armazenadas com \emph{hash} scrypt e dois papéis (administrador e
+visualizador).
+
+Para o mapa de barreiras, cada quase colisão ou batida com posição de GPS soma
+pontos em uma célula de \emph{geohash} \cite{niemeyer:geohash} de precisão 8,
+equivalente a um trecho de cerca de 19~$\times$~38~m. O risco de cada trecho,
+de 0 a 100, cresce com o número de ocorrências, conta em dobro as críticas,
+aumenta quanto menor a distância média e perde peso com o tempo (meia-vida de
+30 dias). As áreas críticas podem ser exportadas em GeoJSON ou CSV.
+
+O painel web tem sete telas (Início, Ao vivo, Ocorrências, Mapa, Movimento,
+Dispositivo e Conta), tema claro e escuro e versão para celular. A
+Figura~\ref{fig:telas} mostra quatro delas; os dados vêm do simulador do
+colete, que publica exatamente o mesmo formato do firmware.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.49\textwidth]{figuras/tela-ao-vivo.png}\hfill
+\includegraphics[width=0.49\textwidth]{figuras/tela-mapa.png}\\[4pt]
+\includegraphics[width=0.49\textwidth]{figuras/tela-movimento.png}\hfill
+\includegraphics[width=0.49\textwidth]{figuras/tela-alerta.png}
+\caption{Telas do painel: Ao vivo, Mapa com áreas críticas, Movimento
+(acelerômetro) e detalhe de um alerta.}
+\label{fig:telas}
+\end{figure}
+
+\subsection{Nuvem e IPv6}
+
+O computador local continua sendo o sistema principal. Uma ponte opcional
+republica cada mensagem aceita em uma instância EC2 (t3.small, Ubuntu 24.04)
+no AWS Academy Learner Lab, por MQTT sobre WebSocket seguro na porta 443, que
+costuma passar em redes Wi-Fi de eventos. Sem conexão, as ocorrências esperam
+em uma fila de até 2000 itens e sobem depois com o horário original. Na nuvem,
+o painel roda em Docker atrás do servidor web Caddy, com HTTPS automático, e a
+instância atende em IPv4 e IPv6 (\emph{dual-stack}). As áreas críticas também
+podem ser copiadas para um \emph{bucket} S3 usando apenas o perfil da
+instância, sem chaves no código.
+
+\subsection{Mecânica}
+
+Os invólucros foram modelados de forma paramétrica em Python, com a
+biblioteca build123d, todos sem parafuso (encaixes \emph{snap-fit}, catraca e
+dobradiça viva): o case central, um suporte em cada ombro para o
+ultrassônico e o motor de vibração, e um case para o GPS
+(Figura~\ref{fig:cad}). Um script de verificação confere cada peça antes da
+exportação: malha fechada, colisão com os componentes e com o cone de
+detecção do sensor, deformação dos encaixes e ângulos de impressão sem
+suporte.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.32\textwidth]{figuras/cad-case-central.png}\hfill
+\includegraphics[width=0.32\textwidth]{figuras/cad-suporte-farol.png}\hfill
+\includegraphics[width=0.32\textwidth]{figuras/cad-case-gps.png}
+\caption{Modelos 3D: case central, suporte do ombro (ultrassônico e motor de
+vibração) e case do GPS.}
+\label{fig:cad}
+\end{figure}
+
+\subsection{Processo de desenvolvimento}
+
+O código fica em um repositório público no GitHub \cite{echomap:repo},
+organizado nas pastas exigidas pela disciplina (\texttt{docs},
+\texttt{applications}, \texttt{esp32-esp8266} e \texttt{schematics}), além de
+\texttt{hardware/cad} e \texttt{deploy/aws}. As tarefas foram acompanhadas por
+\emph{issues} e por um quadro do GitHub Projects. Toda a lógica de decisão do
+firmware (TTC, queda, pré-alerta, energia, háptica, calibração, gestos e
+assinatura Wi-Fi) foi escrita em módulos sem dependência do Arduino, o que
+permite testá-la no computador, sem a placa. Uma integração contínua no GitHub
+Actions executa esses testes, compila o firmware, roda os testes do servidor e
+verifica que nenhum segredo foi versionado. Um teste de protocolo lê o código
+do firmware, do servidor e do simulador e falha se algum deles sair do
+contrato de mensagens.
+
+% =================================================================
+\section{Resultados e discussão}\label{sec:resultados}
+
+\subsection{Testes automatizados}
+
+A Tabela~\ref{tab:testes} resume os testes executados em 01/12/2026 sobre a
+versão do repositório desse dia (\emph{commit} \texttt{7fd411f}). Os testes do
+firmware foram compilados com \texttt{g++ -Wall -Wextra -Werror} e simulam as
+leituras dos sensores. No detector de quedas, por exemplo, os 17 cenários
+incluem queda com impacto forte e fraco, queda de lado, batida, pancada leve,
+tropeço, pulo, corrida, degrau e batida correndo, e o detector só alarma nos
+casos esperados.
+
+\begin{table}[ht]
+\centering
+\caption{Resultado dos testes automatizados (todos aprovados).}
+\label{tab:testes}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l r L@{}}
+\toprule
+\textbf{Módulo} & \textbf{Verificações} & \textbf{O que é verificado} \\
+\midrule
+Queda e batida (\texttt{imu\_detector}) & 17 & cenários de queda, batida, pulo, corrida, degrau e inclinação \\
+Tempo até a colisão (\texttt{ttc\_detector}) & 13 & muro paralelo sem alarme, aproximação rápida, ruído e perda de eco \\
+Pré-alerta (\texttt{alert\_fsm}) & 14 & cancelamento pelo usuário, confirmação após 5 s, várias pancadas \\
+Linguagem háptica & 13 & duração, intensidade e prioridade de cada padrão \\
+Calibração assistida & 13 & média e desvio por Welford, contagem de passos, limiares \\
+Assinatura de Wi-Fi & 10 & quando varrer, seleção das redes mais fortes \\
+Economia de energia & 8 & entrada em economia parado e despertar imediato \\
+Gestos do botão & 7 & 1, 2 e 3 cliques e intervalos \\
+\midrule
+\textbf{Firmware (total)} & \textbf{95} & \\
+\midrule
+Servidor e painel (10 conjuntos) & 88 & protocolo, login e papéis, áreas críticas, e-mail, nuvem, painel, eventos, calibração, zonas e âncora, cabo USB \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Funcionamento integrado}
+
+O circuito completo foi montado em protoboard (Figura~\ref{fig:circuito}) e
+testado pelo grupo. A integração de ponta a ponta foi validada com o
+simulador, que publica o mesmo JSON do firmware: as distâncias, a posição, a
+inclinação e as ocorrências aparecem no painel em tempo real
+(Figura~\ref{fig:telas}), e uma queda gera um alerta crítico, enquanto uma
+leitura de pico vinda do firmware não gera um segundo evento duplicado no
+servidor. O envio real de e-mails de alerta pelo SMTP foi conferido em
+28/11/2026, com o link do local no Google Maps.
+% Se o grupo tiver medições com a placa (ex.: número de quedas simuladas em
+% colchão detectadas, distância máxima medida, latência), incluir aqui.
+
+\subsection{Nuvem e IPv6}
+
+Os testes da instância na AWS, feitos em 28/11/2026 a partir do AWS CloudShell
+e do navegador, mostraram:
+
+\begin{itemize}
+  \item a rota de saúde do painel respondeu \texttt{HTTP/2 200} pelo IPv4, com
+  certificado HTTPS do Let's Encrypt e servidor escutando em IPv4 e IPv6;
+  \item o certificado do nome que só tem registro IPv6 (AAAA) foi emitido pelo
+  Let's Encrypt, que precisou acessar a instância pelo endereço IPv6 público
+  para validar o desafio;
+  \item sem sessão, as rotas de dados e de comandos responderam \texttt{401};
+  \item com o painel da nuvem parado, o painel local continuou respondendo, a
+  ponte guardou as ocorrências e, quando a nuvem voltou, os dois lados ficaram
+  com as mesmas 18 ocorrências, com os mesmos tipos e horários;
+  \item após reiniciar a instância, o painel voltou em cerca de 30~s, com os
+  dados preservados e a ponte reconectada;
+  \item a cópia das áreas críticas para o S3 foi gravada em GeoJSON.
+\end{itemize}
+
+\subsection{Atendimento aos requisitos}
+
+O projeto atende aos requisitos da disciplina: usa ESP32 com sensores e
+atuadores, comunicação sem fio por Wi-Fi e MQTT, painel com dados em tempo
+real e comandos para o dispositivo, firmware em FreeRTOS no PlatformIO e
+repositório público organizado. Entre as funcionalidades extras previstas no
+enunciado, implementa alertas por e-mail e infraestrutura com IPv6 na nuvem.
+
+\subsection{Limitações}
+
+Algumas limitações devem ser consideradas. Os limiares de queda, batida e TTC
+foram ajustados com base na literatura, em simulação e em testes do próprio
+grupo, mas não foram avaliados com os usuários-alvo, o que é necessário para
+medir taxas de acerto e de falso alarme. A bateria ainda não foi montada, e o
+colete depende hoje do USB. Os invólucros foram modelados e verificados, mas
+ainda não foram impressos. Os dois sensores cobrem apenas as laterais, e
+superfícies macias ou inclinadas podem não refletir bem o ultrassom. O GPS
+costuma não funcionar em ambientes internos, o que é atenuado pela assinatura
+de Wi-Fi. Por fim, a versão na nuvem só fica disponível enquanto o Learner Lab
+está ligado.
+
+% =================================================================
+\section{Conclusão e trabalhos futuros}\label{sec:conclusao}
+
+O EchoMap mostra que é possível reunir, em um colete de baixo custo baseado no
+ESP32, três funções de uma tecnologia assistiva: aviso tátil imediato de
+obstáculos, que não depende de rede; informação em tempo real para a família
+sobre quedas, batidas e saídas de zona segura; e um mapa colaborativo das
+barreiras da cidade. O uso do tempo até a colisão permite avisar de forma
+diferente um obstáculo parado e um que se aproxima, e a confirmação de quedas
+pela postura, junto com o pré-alerta ``Estou bem'', reduz alarmes falsos. A
+separação entre a lógica de decisão e o hardware permitiu testar o
+comportamento do firmware sem a placa, e a arquitetura local com cópia na
+nuvem mantém o sistema funcionando mesmo sem internet.
+
+Como trabalhos futuros, destacam-se: montar a bateria e medir sua carga;
+imprimir e testar os invólucros em uso real; avaliar o sistema com pessoas com
+deficiência visual, crianças e idosos, medindo a detecção de quedas e de
+quase colisões; ampliar a cobertura frontal com um terceiro sensor; e levar
+as áreas críticas a órgãos públicos de mobilidade urbana.
+
+% =================================================================
+\section*{Declaração de uso de Inteligência Artificial}
+
+Declaramos que utilizamos a ferramenta de Inteligência Artificial Claude
+(Anthropic) neste trabalho para redigir a primeira versão do texto deste
+relatório, montá-lo no modelo da SBC e preparar figuras de apoio (diagrama de
+ligações, diagrama de arquitetura e capturas do painel), a partir do código,
+da documentação e dos testes do repositório do grupo. A mesma ferramenta foi
+usada no desenvolvimento de partes do código e da documentação do projeto. O
+uso ocorreu na escrita do relatório e em etapas do desenvolvimento. Revisamos
+criticamente o conteúdo gerado e assumimos a responsabilidade integral pela
+versão final apresentada.
+% Se outros integrantes usaram outras ferramentas de IA, acrescentar aqui
+% o nome da ferramenta e a finalidade.
+
+\bibliographystyle{sbc}
+\bibliography{referencias}
+
+% =================================================================
+\appendix
+\section{Códigos-fonte}\label{sec:apendice}
+
+Este apêndice traz os principais trechos do firmware (versão 2.0.0). O código
+completo, incluindo o servidor, o painel, os testes e os modelos 3D, está no
+repositório do projeto \cite{echomap:repo}.
+
+\subsection{Configuração: pinos, limiares e períodos (\texttt{config.h})}
+\lstinputlisting[language=C++]{codigo/config.h}
+
+\subsection{Detecção de queda e batida (\texttt{imu\_detector.h})}
+\lstinputlisting[language=C++]{codigo/imu_detector.h}
+
+\subsection{Quase colisão por tempo até o impacto (\texttt{ttc\_detector.h})}
+\lstinputlisting[language=C++]{codigo/ttc_detector.h}
+
+\subsection{Pré-alerta ``Estou bem'' (\texttt{alert\_fsm.h})}
+\lstinputlisting[language=C++]{codigo/alert_fsm.h}
+
+\subsection{Inicialização e criação das tarefas (\texttt{main.cpp}, função \texttt{setup})}
+\lstinputlisting[language=C++,firstnumber=1412]{codigo/main_setup.cpp}
+
+\end{document}
