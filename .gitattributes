@@ -14,3 +14,10 @@ deploy/** text eol=lf
 *.pdf binary
 *.woff2 binary
 *.db binary
+*.stl binary
+*.docx binary
+
+# Modelos 3D exportados pelo CAD (gerados pelo código em hardware/cad): sem diff linha a linha
+# no git e recolhidos nos pull requests do GitHub
+hardware/cad/export/** linguist-generated=true
+*.step -diff
