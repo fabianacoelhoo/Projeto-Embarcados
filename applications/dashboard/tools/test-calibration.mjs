@@ -1,6 +1,7 @@
 /* Testes da calibração assistida no servidor (sem rede, sem placa): npm test
    - migração idempotente do SQLite: banco antigo ganha a tabela e a coluna sem perder dados;
-   - progresso não vai para o banco; resultado vai para o histórico e marca o dispositivo como calibrado. */
+   - progresso não vai para o banco; resultado vai para o histórico e marca o dispositivo como calibrado;
+   - retenção: leituras mais velhas que retentionDays saem já na subida do servidor. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -69,6 +70,20 @@ test('pela Serial (sem canal): a linha {"calib":...} é reconhecida como calibra
   try {
     hub.ingest({ deviceId: 'node1', payload: Buffer.from('{"calib":"reset","type":"calibration_result","ok":true,"impactBefore":2.5,"impactAfter":3.0,"hystBefore":5.4,"hystAfter":10,"t":9}'), source: 'serial' });
     assert.equal(db.calibrations('node1')[0].state, 'reset');
+  } finally {
+    clearInterval(hub.watchdog); clearInterval(hub.pinger); clearInterval(hub.purger);
+    db.raw.close();
+  }
+});
+
+test('retenção: leituras mais velhas que retentionDays saem já na subida do hub', () => {
+  const db = openDb(path.join(dir, 'retencao.db'));
+  const now = Date.now();
+  db.insertReading('node1', now - 40 * 86400000, 'status', { battery: 80 });
+  db.insertReading('node1', now - 60000, 'status', { battery: 79 });
+  const hub = new Hub({ db, config: { persistEveryMs: 1000, retentionDays: 30, pingEveryMs: 5000, offlineAfterMs: 10000, safeZones: [] } });
+  try {
+    assert.deepEqual(db.readings('node1', 'status', 0).map((r) => r.battery), [79]);
   } finally {
     clearInterval(hub.watchdog); clearInterval(hub.pinger); clearInterval(hub.purger);
     db.raw.close();

@@ -154,9 +154,23 @@ export class Hub extends EventEmitter {
     this.watchdog = setInterval(() => this.checkOffline(), 2000);
     /* latencia real: ida e volta servidor -> placa -> servidor pelo MQTT */
     this.pinger = setInterval(() => this.pingDevices(), config.pingEveryMs ?? 5000);
-    this.purger = setInterval(() => {
-      db.purgeOlderThan(Date.now() - config.retentionDays * 86400000);
-    }, 3600000);
+    /* leituras mais velhas que retentionDays: limpa já na subida (um servidor reiniciado antes de 1 h
+       nunca limpava) e depois de hora em hora */
+    this.purgeOld();
+    this.purger = setInterval(() => this.purgeOld(), 3600000);
+  }
+
+  purgeOld() {
+    const days = Number(this.config.retentionDays);
+    if (!(days > 0)) return 0;
+    try {
+      const removed = this.db.purgeOlderThan(Date.now() - days * 86400000);
+      if (removed) console.log(`[DADOS] ${removed} leitura(s) com mais de ${days} dia(s) apagada(s).`);
+      return removed;
+    } catch (err) {
+      console.warn(`[DADOS] Limpeza das leituras antigas falhou: ${err.message}`);
+      return 0;
+    }
   }
 
   publicDevice(d) {
