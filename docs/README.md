@@ -8,6 +8,7 @@
 | Capturas das telas do painel (simulador + dados de demonstração) | [`img/telas/`](img/telas/) e o [README principal](../README.md#as-telas-do-painel) |
 | Protótipo do front-end (app dos responsáveis) | [`prototipo/`](prototipo/) |
 | Fotos do GPS e do acelerômetro | [`componentes/`](componentes/) |
+| Painel na nuvem (EC2 da AWS com Docker e HTTPS) | [`aws-deploy.md`](aws-deploy.md) |
 | Planejamento até a entrega final | [`planejamento.md`](planejamento.md) |
 | Relatório do check point | [`checkpoint/`](checkpoint/) |
 | Esquemático e tabela de pinos | [`../schematics/`](../schematics/) |
