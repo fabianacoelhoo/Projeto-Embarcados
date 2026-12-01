@@ -18,7 +18,7 @@ h1, h2, h3 { margin: 0; line-height: var(--lh-tight); color: var(--text); text-w
 h1 { font-size: var(--t-2xl); font-weight: 700; letter-spacing: var(--tracking-tight); }
 h2 { font-size: var(--t-md); font-weight: 600; letter-spacing: -0.01em; }
 h3 { font-size: var(--t-sm); font-weight: 600; }
-p { margin: 0; }
+p { margin: 0; text-wrap: pretty; } /* evita uma palavra sozinha na última linha dos textos de ajuda */
 code { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2); padding: 1px 6px; border-radius: var(--r-xs); }
 .num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "zero" 0; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
