@@ -334,7 +334,7 @@ Todos os cases são **sem parafuso** (snap-fit, catraca e dobradiça viva), feit
 | [`applications/dashboard/`](applications/dashboard/) | Servidor (Node.js, broker MQTT, SQLite, regras de alerta) e painel web, no mesmo projeto: `server/` e `public/` |
 | [`schematics/`](schematics/) | Diagrama de ligações, tabela de pinos e como ligar os motores |
 | [`hardware/cad/`](hardware/cad/) | Cases e suportes 3D sem parafuso: código, STL/STEP, renders e validação |
-| [`docs/`](docs/) | Arquitetura, protocolo completo ([`protocol.md`](docs/protocol.md)), deploy na AWS, protótipo, capturas das telas, fotos e relatório do check point |
+| [`docs/`](docs/) | Arquitetura, protocolo completo ([`protocol.md`](docs/protocol.md)), deploy na AWS, protótipo, capturas das telas, fotos, relatório do check point e [relatório final](docs/relatorio-final/Projeto_Embarcados_Grupo19.pdf) (modelo SBC) |
 | [`deploy/aws/`](deploy/aws/) | Docker Compose (painel + Caddy com HTTPS) e scripts da EC2 e do Learner Lab |
 | [`scripts/`](scripts/) | `check-all.mjs` (todas as verificações) e `check-repo.mjs` (higiene do repositório) |
 | [`.github/`](.github/) | CI, modelo de pull request e de issues |

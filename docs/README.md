@@ -11,6 +11,7 @@
 | Painel na nuvem (EC2 da AWS com Docker e HTTPS) | [`aws-deploy.md`](aws-deploy.md) |
 | Planejamento até a entrega final | [`planejamento.md`](planejamento.md) |
 | Relatório do check point | [`checkpoint/`](checkpoint/) |
+| Relatório final (modelo SBC): PDF para ler e `.zip` para subir no Overleaf (New Project → Upload Project) | [`relatorio-final/`](relatorio-final/) |
 | Esquemático e tabela de pinos | [`../schematics/`](../schematics/) |
 | Cases e suportes do colete (3D) | [`../hardware/cad/`](../hardware/cad/) |
 | Foto da montagem na protoboard | [`img/montagem-protoboard.jpg`](img/montagem-protoboard.jpg) |
