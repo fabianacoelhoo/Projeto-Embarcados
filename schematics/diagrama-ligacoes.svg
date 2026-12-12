@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="1330" viewBox="0 0 1760 1330" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="1330" viewBox="0 0 1760 1330" font-family="DejaVu Sans, Arial, Helvetica, sans-serif">
 <rect x="0" y="0" width="1760" height="1330" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
 <text x="60" y="56" font-size="26" fill="#1f2937" font-weight="700" text-anchor="start">EchoMap — Diagrama de ligações do nó principal (ESP32 DevKit 38 pinos)</text>
 <text x="60" y="86" font-size="14" fill="#6b7280" font-weight="400" text-anchor="start">Gerado por schematics/gerar_diagrama.py a partir de esp32-esp8266/no-principal/include/config.h</text>
@@ -91,41 +91,40 @@
 <rect x="50" y="170" width="420" height="10" rx="0" fill="#9ca3af" stroke="#9ca3af" stroke-width="1.5"/>
 <text x="62" y="171" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">Reservado: bateria (GPIO34, só entrada)</text>
 <text x="62" y="200" font-size="12" fill="#374151" font-weight="400" text-anchor="start">divisor de tensão da bateria — ainda não montado</text>
-<rect x="50" y="240" width="420" height="92" rx="10" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
-<rect x="50" y="240" width="420" height="30" rx="10" fill="#0891b2" stroke="#0891b2" stroke-width="1.5"/>
-<rect x="50" y="260" width="420" height="10" rx="0" fill="#0891b2" stroke="#0891b2" stroke-width="1.5"/>
-<text x="62" y="261" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">Potenciômetro WH148 (10 kΩ, rosca M7)</text>
-<text x="62" y="290" font-size="12" fill="#374151" font-weight="400" text-anchor="start">limiar de detecção 20–200 cm</text>
-<text x="62" y="308" font-size="12" fill="#374151" font-weight="400" text-anchor="start">extremos: 3V3 e GND · cursor no ADC1</text>
-<rect x="50" y="352" width="420" height="128" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
-<rect x="50" y="352" width="420" height="30" rx="10" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
-<rect x="50" y="372" width="420" height="10" rx="0" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
-<text x="62" y="373" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">HC-SR04 direito</text>
-<text x="62" y="402" font-size="12" fill="#374151" font-weight="400" text-anchor="start">VCC → 5V · GND → GND</text>
-<text x="62" y="420" font-size="12" fill="#374151" font-weight="400" text-anchor="start">TRIG direto (3,3 V basta)</text>
-<text x="62" y="438" font-size="12" fill="#374151" font-weight="400" text-anchor="start">ECHO 5 V → 1 kΩ → GPIO → 2 kΩ → GND</text>
-<rect x="50" y="500" width="420" height="110" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
-<rect x="50" y="500" width="420" height="30" rx="10" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.5"/>
-<rect x="50" y="520" width="420" height="10" rx="0" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.5"/>
-<text x="62" y="521" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">MPU-6050 (GY-521) · I²C 400 kHz</text>
-<text x="62" y="550" font-size="12" fill="#374151" font-weight="400" text-anchor="start">VCC → 3V3 · GND → GND · AD0 → GND (0x68)</text>
-<text x="62" y="568" font-size="12" fill="#374151" font-weight="400" text-anchor="start">SDA/SCL em 26/27: 21/22 estão no LED RGB</text>
-<rect x="50" y="630" width="420" height="160" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
-<rect x="50" y="630" width="420" height="30" rx="10" fill="#ea580c" stroke="#ea580c" stroke-width="1.5"/>
-<rect x="50" y="650" width="420" height="10" rx="0" fill="#ea580c" stroke="#ea580c" stroke-width="1.5"/>
-<text x="62" y="651" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">Motor de vibração MV50 direito</text>
-<text x="62" y="680" font-size="12" fill="#374151" font-weight="400" text-anchor="start">IN → GPIO (PWM 20 kHz, LEDC canal 2)</text>
-<text x="62" y="698" font-size="12" fill="#374151" font-weight="400" text-anchor="start">VCC → 5V (VIN) · GND → GND comum</text>
-<text x="62" y="716" font-size="12" fill="#374151" font-weight="400" text-anchor="start">o módulo já tem transistor e diodo do motor</text>
-<text x="62" y="734" font-size="12" fill="#374151" font-weight="400" text-anchor="start">opcional: 10 kΩ de IN ao GND (parado no boot)</text>
-<rect x="50" y="810" width="420" height="160" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
-<rect x="50" y="810" width="420" height="30" rx="10" fill="#ea580c" stroke="#ea580c" stroke-width="1.5"/>
-<rect x="50" y="830" width="420" height="10" rx="0" fill="#ea580c" stroke="#ea580c" stroke-width="1.5"/>
-<text x="62" y="831" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">Motor de vibração MV50 esquerdo</text>
-<text x="62" y="860" font-size="12" fill="#374151" font-weight="400" text-anchor="start">IN → GPIO (PWM 20 kHz, LEDC canal 0)</text>
-<text x="62" y="878" font-size="12" fill="#374151" font-weight="400" text-anchor="start">VCC → 5V (VIN) · GND → GND comum</text>
-<text x="62" y="896" font-size="12" fill="#374151" font-weight="400" text-anchor="start">o módulo já tem transistor e diodo do motor</text>
-<text x="62" y="914" font-size="12" fill="#374151" font-weight="400" text-anchor="start">opcional: 10 kΩ de IN ao GND (parado no boot)</text>
+<rect x="50" y="240" width="420" height="70" rx="10" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<rect x="50" y="240" width="420" height="30" rx="10" fill="#475569" stroke="#475569" stroke-width="1.5"/>
+<rect x="50" y="260" width="420" height="10" rx="0" fill="#475569" stroke="#475569" stroke-width="1.5"/>
+<text x="62" y="261" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">Sensor IR · saída A0 (diagnóstico)</text>
+<text x="62" y="290" font-size="12" fill="#374151" font-weight="400" text-anchor="start">mesmo módulo do bloco à direita · ADC1, só entrada</text>
+<rect x="50" y="330" width="420" height="128" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+<rect x="50" y="330" width="420" height="30" rx="10" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
+<rect x="50" y="350" width="420" height="10" rx="0" fill="#2563eb" stroke="#2563eb" stroke-width="1.5"/>
+<text x="62" y="351" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">HC-SR04 direito</text>
+<text x="62" y="380" font-size="12" fill="#374151" font-weight="400" text-anchor="start">VCC → 5V · GND → GND</text>
+<text x="62" y="398" font-size="12" fill="#374151" font-weight="400" text-anchor="start">TRIG direto (3,3 V basta)</text>
+<text x="62" y="416" font-size="12" fill="#374151" font-weight="400" text-anchor="start">ECHO 5 V → 1 kΩ → GPIO → 2 kΩ → GND</text>
+<rect x="50" y="478" width="420" height="110" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<rect x="50" y="478" width="420" height="30" rx="10" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.5"/>
+<rect x="50" y="498" width="420" height="10" rx="0" fill="#7c3aed" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="62" y="499" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">MPU-6050 (GY-521) · I²C 400 kHz</text>
+<text x="62" y="528" font-size="12" fill="#374151" font-weight="400" text-anchor="start">VCC → 3V3 · GND → GND · AD0 → GND (0x68)</text>
+<text x="62" y="546" font-size="12" fill="#374151" font-weight="400" text-anchor="start">SDA/SCL em 26/27: 21/22 estão no LED RGB</text>
+<rect x="50" y="608" width="420" height="160" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
+<rect x="50" y="608" width="420" height="30" rx="10" fill="#ea580c" stroke="#ea580c" stroke-width="1.5"/>
+<rect x="50" y="628" width="420" height="10" rx="0" fill="#ea580c" stroke="#ea580c" stroke-width="1.5"/>
+<text x="62" y="629" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">Motor de vibração MV50 direito</text>
+<text x="62" y="658" font-size="12" fill="#374151" font-weight="400" text-anchor="start">IN → GPIO (PWM 20 kHz, LEDC canal 2)</text>
+<text x="62" y="676" font-size="12" fill="#374151" font-weight="400" text-anchor="start">VCC → 5V (VIN) · GND → GND comum</text>
+<text x="62" y="694" font-size="12" fill="#374151" font-weight="400" text-anchor="start">o módulo já tem transistor e diodo do motor</text>
+<text x="62" y="712" font-size="12" fill="#374151" font-weight="400" text-anchor="start">opcional: 10 kΩ de IN ao GND (parado no boot)</text>
+<rect x="50" y="788" width="420" height="160" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
+<rect x="50" y="788" width="420" height="30" rx="10" fill="#ea580c" stroke="#ea580c" stroke-width="1.5"/>
+<rect x="50" y="808" width="420" height="10" rx="0" fill="#ea580c" stroke="#ea580c" stroke-width="1.5"/>
+<text x="62" y="809" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">Motor de vibração MV50 esquerdo</text>
+<text x="62" y="838" font-size="12" fill="#374151" font-weight="400" text-anchor="start">IN → GPIO (PWM 20 kHz, LEDC canal 0)</text>
+<text x="62" y="856" font-size="12" fill="#374151" font-weight="400" text-anchor="start">VCC → 5V (VIN) · GND → GND comum</text>
+<text x="62" y="874" font-size="12" fill="#374151" font-weight="400" text-anchor="start">o módulo já tem transistor e diodo do motor</text>
+<text x="62" y="892" font-size="12" fill="#374151" font-weight="400" text-anchor="start">opcional: 10 kΩ de IN ao GND (parado no boot)</text>
 <rect x="1290" y="150" width="420" height="130" rx="10" fill="#ffffff" stroke="#db2777" stroke-width="2"/>
 <rect x="1290" y="150" width="420" height="30" rx="10" fill="#db2777" stroke="#db2777" stroke-width="1.5"/>
 <rect x="1290" y="170" width="420" height="10" rx="0" fill="#db2777" stroke="#db2777" stroke-width="1.5"/>
@@ -146,54 +145,55 @@
 <text x="1302" y="498" font-size="12" fill="#374151" font-weight="400" text-anchor="start">VCC → 3V3 · GND → GND · 9600 baud</text>
 <text x="1302" y="516" font-size="12" fill="#374151" font-weight="400" text-anchor="start">TX do GPS → RX2 (obrigatório)</text>
 <text x="1302" y="534" font-size="12" fill="#374151" font-weight="400" text-anchor="start">RX do GPS ← TX2 (opcional, só configura)</text>
-<rect x="1290" y="596" width="420" height="110" rx="10" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+<rect x="1290" y="596" width="420" height="146" rx="10" fill="#ffffff" stroke="#475569" stroke-width="2"/>
 <rect x="1290" y="596" width="420" height="30" rx="10" fill="#475569" stroke="#475569" stroke-width="1.5"/>
 <rect x="1290" y="616" width="420" height="10" rx="0" fill="#475569" stroke="#475569" stroke-width="1.5"/>
-<text x="1302" y="617" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">Push-button 6×6 mm</text>
-<text x="1302" y="646" font-size="12" fill="#374151" font-weight="400" text-anchor="start">um terminal no GPIO, outro no GND</text>
-<text x="1302" y="664" font-size="12" fill="#374151" font-weight="400" text-anchor="start">pull-up interno · interrupção na descida</text>
-<text x="1302" y="682" font-size="12" fill="#374151" font-weight="400" text-anchor="start">1 clique modo · 2 âncora · 3 portal · 1,5 s SOS</text>
-<rect x="1290" y="760" width="420" height="160" rx="10" fill="#ffffff" stroke="#111827" stroke-width="2"/>
-<rect x="1290" y="760" width="420" height="30" rx="10" fill="#111827" stroke="#111827" stroke-width="1.5"/>
-<rect x="1290" y="780" width="420" height="10" rx="0" fill="#111827" stroke="#111827" stroke-width="1.5"/>
-<text x="1302" y="781" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">Alimentação e terra</text>
-<text x="1302" y="810" font-size="12" fill="#374151" font-weight="400" text-anchor="start">5V (VIN): HC-SR04 ×2 e MV50 ×2</text>
-<text x="1302" y="828" font-size="12" fill="#374151" font-weight="400" text-anchor="start">100 µF entre 5V e GND junto dos motores</text>
-<text x="1302" y="846" font-size="12" fill="#374151" font-weight="400" text-anchor="start">3V3: potenciômetro, GPS, MPU-6050</text>
-<text x="1302" y="864" font-size="12" fill="#374151" font-weight="400" text-anchor="start">GND comum a todos os módulos</text>
-<text x="1302" y="882" font-size="12" fill="#374151" font-weight="400" text-anchor="start">Hoje pelo USB-C; bateria 3,7 V + TP4056 +</text>
-<text x="1302" y="900" font-size="12" fill="#374151" font-weight="400" text-anchor="start">MT3608 (5 V) entra no 5V quando montada</text>
+<text x="1302" y="617" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">Sensor IR MH-sensor-series (no lugar do botão)</text>
+<text x="1302" y="646" font-size="12" fill="#374151" font-weight="400" text-anchor="start">VCC → 3V3 (não 5V) · GND → GND</text>
+<text x="1302" y="664" font-size="12" fill="#374151" font-weight="400" text-anchor="start">D0 → GPIO4: LOW com a mão perto (interrupção)</text>
+<text x="1302" y="682" font-size="12" fill="#374151" font-weight="400" text-anchor="start">A0 → GPIO35 (bloco à esquerda) · alcance no trimpot</text>
+<text x="1302" y="700" font-size="12" fill="#374151" font-weight="400" text-anchor="start">gestos: 1 modo · 2 âncora · 3 portal · 3 s parada SOS</text>
+<rect x="1290" y="770" width="420" height="160" rx="10" fill="#ffffff" stroke="#111827" stroke-width="2"/>
+<rect x="1290" y="770" width="420" height="30" rx="10" fill="#111827" stroke="#111827" stroke-width="1.5"/>
+<rect x="1290" y="790" width="420" height="10" rx="0" fill="#111827" stroke="#111827" stroke-width="1.5"/>
+<text x="1302" y="791" font-size="14" fill="#ffffff" font-weight="700" text-anchor="start">Alimentação e terra</text>
+<text x="1302" y="820" font-size="12" fill="#374151" font-weight="400" text-anchor="start">5V (VIN): HC-SR04 ×2 e MV50 ×2</text>
+<text x="1302" y="838" font-size="12" fill="#374151" font-weight="400" text-anchor="start">100 µF entre 5V e GND junto dos motores</text>
+<text x="1302" y="856" font-size="12" fill="#374151" font-weight="400" text-anchor="start">3V3: GPS, MPU-6050, sensor IR</text>
+<text x="1302" y="874" font-size="12" fill="#374151" font-weight="400" text-anchor="start">GND comum a todos os módulos</text>
+<text x="1302" y="892" font-size="12" fill="#374151" font-weight="400" text-anchor="start">Hoje pelo USB-C; bateria 3,7 V + TP4056 +</text>
+<text x="1302" y="910" font-size="12" fill="#374151" font-weight="400" text-anchor="start">MT3608 (5 V) entra no 5V quando montada</text>
 <polyline points="470,196 706,196 706,426 740,426" fill="none" stroke="#9ca3af" stroke-width="2.4" stroke-linejoin="round" stroke-dasharray="7 5"/>
 <circle cx="470" cy="196" r="3.6" fill="#9ca3af"/>
 <circle cx="740" cy="426" r="3.6" fill="#9ca3af"/>
-<polyline points="470,300 692,300 692,470 740,470" fill="none" stroke="#0891b2" stroke-width="2.4" stroke-linejoin="round"/>
-<circle cx="470" cy="300" r="3.6" fill="#0891b2"/>
-<circle cx="740" cy="470" r="3.6" fill="#0891b2"/>
-<text x="581.0" y="293" font-size="11" fill="#0891b2" font-weight="600" text-anchor="middle">cursor</text>
-<polyline points="470,424 678,424 678,558 740,558" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linejoin="round"/>
-<circle cx="470" cy="424" r="3.6" fill="#2563eb"/>
+<polyline points="470,286 692,286 692,470 740,470" fill="none" stroke="#475569" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="470" cy="286" r="3.6" fill="#475569"/>
+<circle cx="740" cy="470" r="3.6" fill="#475569"/>
+<text x="581.0" y="279" font-size="11" fill="#475569" font-weight="600" text-anchor="middle">A0</text>
+<polyline points="470,402 678,402 678,558 740,558" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="470" cy="402" r="3.6" fill="#2563eb"/>
 <circle cx="740" cy="558" r="3.6" fill="#2563eb"/>
-<text x="574.0" y="417" font-size="11" fill="#2563eb" font-weight="600" text-anchor="middle">ECHO (divisor)</text>
-<polyline points="470,456 664,456 664,602 740,602" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linejoin="round"/>
-<circle cx="470" cy="456" r="3.6" fill="#2563eb"/>
+<text x="574.0" y="395" font-size="11" fill="#2563eb" font-weight="600" text-anchor="middle">ECHO (divisor)</text>
+<polyline points="470,434 664,434 664,602 740,602" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="470" cy="434" r="3.6" fill="#2563eb"/>
 <circle cx="740" cy="602" r="3.6" fill="#2563eb"/>
-<text x="567.0" y="449" font-size="11" fill="#2563eb" font-weight="600" text-anchor="middle">TRIG</text>
-<polyline points="470,564 650,564 650,646 740,646" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linejoin="round"/>
-<circle cx="470" cy="564" r="3.6" fill="#7c3aed"/>
+<text x="567.0" y="427" font-size="11" fill="#2563eb" font-weight="600" text-anchor="middle">TRIG</text>
+<polyline points="470,542 650,542 650,646 740,646" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="470" cy="542" r="3.6" fill="#7c3aed"/>
 <circle cx="740" cy="646" r="3.6" fill="#7c3aed"/>
-<text x="560.0" y="557" font-size="11" fill="#7c3aed" font-weight="600" text-anchor="middle">SDA</text>
-<polyline points="470,590 636,590 636,690 740,690" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linejoin="round"/>
-<circle cx="470" cy="590" r="3.6" fill="#7c3aed"/>
+<text x="560.0" y="535" font-size="11" fill="#7c3aed" font-weight="600" text-anchor="middle">SDA</text>
+<polyline points="470,568 636,568 636,690 740,690" fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="470" cy="568" r="3.6" fill="#7c3aed"/>
 <circle cx="740" cy="690" r="3.6" fill="#7c3aed"/>
-<text x="553.0" y="583" font-size="11" fill="#7c3aed" font-weight="600" text-anchor="middle">SCL</text>
-<polyline points="470,746 692,746 692,734 740,734" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round"/>
-<circle cx="470" cy="746" r="3.6" fill="#ea580c"/>
+<text x="553.0" y="561" font-size="11" fill="#7c3aed" font-weight="600" text-anchor="middle">SCL</text>
+<polyline points="470,724 622,724 622,734 740,734" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="470" cy="724" r="3.6" fill="#ea580c"/>
 <circle cx="740" cy="734" r="3.6" fill="#ea580c"/>
-<text x="581.0" y="739" font-size="11" fill="#ea580c" font-weight="600" text-anchor="middle">IN</text>
-<polyline points="470,926 706,926 706,866 740,866" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round"/>
-<circle cx="470" cy="926" r="3.6" fill="#ea580c"/>
+<text x="546.0" y="717" font-size="11" fill="#ea580c" font-weight="600" text-anchor="middle">IN</text>
+<polyline points="470,904 706,904 706,866 740,866" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-linejoin="round"/>
+<circle cx="470" cy="904" r="3.6" fill="#ea580c"/>
 <circle cx="740" cy="866" r="3.6" fill="#ea580c"/>
-<text x="588.0" y="919" font-size="11" fill="#ea580c" font-weight="600" text-anchor="middle">IN</text>
+<text x="588.0" y="897" font-size="11" fill="#ea580c" font-weight="600" text-anchor="middle">IN</text>
 <polyline points="1290,220 1054,220 1054,294 1020,294" fill="none" stroke="#db2777" stroke-width="2.4" stroke-linejoin="round"/>
 <circle cx="1290" cy="220" r="3.6" fill="#db2777"/>
 <circle cx="1020" cy="294" r="3.6" fill="#db2777"/>
@@ -225,7 +225,7 @@
 <polyline points="1290,662 1152,662 1152,778 1020,778" fill="none" stroke="#475569" stroke-width="2.4" stroke-linejoin="round"/>
 <circle cx="1290" cy="662" r="3.6" fill="#475569"/>
 <circle cx="1020" cy="778" r="3.6" fill="#475569"/>
-<text x="1221.0" y="655" font-size="11" fill="#475569" font-weight="600" text-anchor="middle">A</text>
+<text x="1221.0" y="655" font-size="11" fill="#475569" font-weight="600" text-anchor="middle">D0</text>
 <polyline points="740,1042 710,1042 710,1082" fill="none" stroke="#dc2626" stroke-width="2.4" stroke-linejoin="round"/>
 <circle cx="740" cy="1042" r="3.6" fill="#dc2626"/>
 <circle cx="710" cy="1082" r="3.6" fill="#dc2626"/>
@@ -233,7 +233,7 @@
 <polyline points="740,250 720,250 720,170" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-linejoin="round"/>
 <circle cx="740" cy="250" r="3.6" fill="#f59e0b"/>
 <circle cx="720" cy="170" r="3.6" fill="#f59e0b"/>
-<text x="712" y="166" font-size="11" fill="#f59e0b" font-weight="600" text-anchor="end">3V3 → pot., GPS, MPU-6050</text>
+<text x="712" y="166" font-size="11" fill="#f59e0b" font-weight="600" text-anchor="end">3V3 → GPS, MPU-6050, sensor IR</text>
 <polyline points="1020,250 1050,250 1050,204" fill="none" stroke="#111827" stroke-width="2.4" stroke-linejoin="round"/>
 <circle cx="1020" cy="250" r="3.6" fill="#111827"/>
 <circle cx="1050" cy="204" r="3.6" fill="#111827"/>
@@ -243,17 +243,15 @@
 <text x="104" y="1200" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">HC-SR04 (5 V; ECHO com divisor 1k/2k → 3,3 V)</text>
 <line x1="470" y1="1195" x2="504" y2="1195" stroke="#ea580c" stroke-width="4"/>
 <text x="514" y="1200" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">Motores de vibração MV50 (PWM)</text>
-<line x1="880" y1="1195" x2="914" y2="1195" stroke="#0891b2" stroke-width="4"/>
-<text x="924" y="1200" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">Potenciômetro (ADC1)</text>
-<line x1="1290" y1="1195" x2="1324" y2="1195" stroke="#db2777" stroke-width="4"/>
-<text x="1334" y="1200" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">LED RGB</text>
-<line x1="60" y1="1225" x2="94" y2="1225" stroke="#475569" stroke-width="4"/>
-<text x="104" y="1230" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">Botão (interrupção)</text>
-<line x1="470" y1="1225" x2="504" y2="1225" stroke="#7c3aed" stroke-width="4"/>
-<text x="514" y="1230" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">MPU-6050 (I²C)</text>
-<line x1="880" y1="1225" x2="914" y2="1225" stroke="#16a34a" stroke-width="4"/>
-<text x="924" y="1230" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">GPS (UART2)</text>
-<line x1="1290" y1="1225" x2="1324" y2="1225" stroke="#9ca3af" stroke-width="4"/>
-<text x="1334" y="1230" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">Reservado</text>
+<line x1="880" y1="1195" x2="914" y2="1195" stroke="#db2777" stroke-width="4"/>
+<text x="924" y="1200" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">LED RGB</text>
+<line x1="1290" y1="1195" x2="1324" y2="1195" stroke="#475569" stroke-width="4"/>
+<text x="1334" y="1200" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">Sensor IR (D0 interrupção · A0 ADC1)</text>
+<line x1="60" y1="1225" x2="94" y2="1225" stroke="#7c3aed" stroke-width="4"/>
+<text x="104" y="1230" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">MPU-6050 (I²C)</text>
+<line x1="470" y1="1225" x2="504" y2="1225" stroke="#16a34a" stroke-width="4"/>
+<text x="514" y="1230" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">GPS (UART2)</text>
+<line x1="880" y1="1225" x2="914" y2="1225" stroke="#9ca3af" stroke-width="4"/>
+<text x="924" y="1230" font-size="13" fill="#1f2937" font-weight="400" text-anchor="start">Reservado</text>
 <text x="60" y="1276" font-size="13" fill="#6b7280" font-weight="400" text-anchor="start">Não usar: GPIO 6–11 (flash, marcados ✕). GPIO 0, 2, 5, 12 e 15 participam do boot (GPIO12 em LOW). Livre: GPIO32. Todos os GND no mesmo terra.</text>
-<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo5YjE5ODFiMi0wZjVmLTQxYmUtODMyZS1iMGRlMTFmZGMyYzUAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaIEXNsRcRuklS2AAh/YcfUgAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpmZjRkNjFkMC1kMDQ5LTRkM2MtYThlMS1jMDU4NTIxYzE2YWVscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNo2ueWEWok9+vT5cgbRl65+wAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg0MrLY7BlBbYNnwJw1BeQI5badfuzTzMnjzHProNnwPSkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaHy2v3ppcgk164L1wcFLbGIAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIMeEfudq24ZduuGUAbqCzidgCxVxsjvhF17Xadg2FS1nZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GWslZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjliMTk4MWIyLTBmNWYtNDFiZS04MzJlLWIwZGUxMWZkYzJjNS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjQ1NWFmNTJkLTljMGQtNDY2Mi1hOGY1LTk5YmMwZTRjYTM4OXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDQystjsGUFtg2fAnDUF5Ajltp1+7NPMyePMc+ug2fA9KJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggmOVYIyCLikacWdaN73R/i9Vx9gpp84Bf27pR+VrYxJaiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg9CtQsONgpJd3dIYokRUSH0CHUFHjIQ5MZhMREBgLEUh0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQIWuemXr8lMa1Pln7qlwzYPjvEUKsRGYu2fetICiQlmqj63KhK9V1dawP+TSHDKauHdMSwmOJ8/lVnSfebIfe/I=</c2pa:manifest></metadata></svg>
+</svg>

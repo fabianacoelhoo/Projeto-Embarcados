@@ -5,8 +5,8 @@
 /* Jeitos de conectar o EchoMap a um Wi-Fi:              */
 /*  1. Pelo painel (placa no USB ou ja no Wi-Fi):        */
 /*     Dispositivo -> Wi-Fi, digita rede e senha.        */
-/*  2. Pelo celular: 3 cliques rapidos no botao abrem a  */
-/*     rede "EchoMap-<id>"; a pagina abre sozinha.       */
+/*  2. Pelo celular: 3 gestos rapidos no sensor IR abrem*/
+/*     a rede "EchoMap-<id>"; a pagina abre sozinha.     */
 /*  3. Pela Serial: wifi "Minha rede" "minha senha".     */
 /* Toda rede nova e TESTADA antes de salvar: se nao      */
 /* conectar, o EchoMap volta para a anterior e diz o     */

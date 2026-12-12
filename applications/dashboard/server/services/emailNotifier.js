@@ -4,14 +4,14 @@
      ses  - SMTP do Amazon SES (email-smtp.<AWS_REGION>.amazonaws.com, credenciais SMTP do SES)
      mock - não envia nada: só registra no banco e no terminal (testes e desenvolvimento)
    Dispara para queda confirmada (FALL, que só sai depois do pré-alerta de 5 s), pedido de ajuda
-   (CRASH/SOS, botão segurado) e saída de zona segura (GEOFENCE_EXIT). Nunca para "Estou bem"
+   (CRASH/SOS, mão parada no sensor IR) e saída de zona segura (GEOFENCE_EXIT). Nunca para "Estou bem"
    (DISMISSED) nem para quase colisões. Cooldown por dispositivo + tipo (padrão 180 s). O envio é
    assíncrono, numa fila com novas tentativas: a falta de internet nunca trava o servidor. */
 
 export const EMAIL_TRIGGERS = {
   FALL: { title: 'Queda detectada', severity: 'crítica' },
-  CRASH: { title: 'Pedido de ajuda (botão SOS)', severity: 'crítica' },
-  SOS: { title: 'Pedido de ajuda (botão SOS)', severity: 'crítica' },
+  CRASH: { title: 'Pedido de ajuda (SOS)', severity: 'crítica' },
+  SOS: { title: 'Pedido de ajuda (SOS)', severity: 'crítica' },
   IMPACT: { title: 'Batida forte detectada', severity: 'grave' },
   GEOFENCE_EXIT: { title: 'Saída da zona segura', severity: 'grave' },
 };

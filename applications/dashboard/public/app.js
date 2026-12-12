@@ -54,7 +54,7 @@ const WIFI_ERR = {
 /* ---------------- textos ---------------- */
 const EVENT_LABEL = {
   NEAR_MISS: 'Quase colisão',
-  CRASH: 'Alerta pelo botão',
+  CRASH: 'Pedido de ajuda (SOS)',
   SOS: 'Pedido de ajuda',
   FALL: 'Queda detectada',
   IMPACT: 'Impacto detectado',
@@ -249,11 +249,11 @@ function eventDetail(e, withName = false) {
   if (e.type === 'FALL' && d.tilt != null) parts.push(`ficou inclinado ${fmtNum(d.tilt)}°`);
   if (e.type === 'NEAR_MISS' && d.reason === 'ttc' && d.ttc != null) parts.push(`aproximando a ${fmtNum(d.v)} cm/s, impacto em ${fmtNum(d.ttc, 1)} s`);
   if (e.type === 'NEAR_MISS' && d.reason === 'close') parts.push('perto demais');
-  if (e.type === 'ANCHOR_CREATED') parts.push(`raio de ${fmtNum(d.radiusM)} m, ${d.by === 'botão' ? '2 cliques no botão' : 'pelo painel'}`);
-  if (e.type === 'ANCHOR_REMOVED') parts.push(d.by === 'botão' ? '2 cliques no botão' : 'pelo painel');
+  if (e.type === 'ANCHOR_CREATED') parts.push(`raio de ${fmtNum(d.radiusM)} m, ${d.by === 'botão' ? '2 gestos no dispositivo' : 'pelo painel'}`);
+  if (e.type === 'ANCHOR_REMOVED') parts.push(d.by === 'botão' ? '2 gestos no dispositivo' : 'pelo painel');
   if (e.type === 'ANCHOR_FAILED') parts.push('sem posição de GPS nem local por Wi-Fi');
-  if (e.type === 'DISMISSED') parts.push(`${CAUSE_WORD[d.cause] ?? 'alerta'}, cancelado no botão em 5 s`);
-  if (e.type === 'CRASH') parts.push('botão segurado por 1,5 s');
+  if (e.type === 'DISMISSED') parts.push(`${CAUSE_WORD[d.cause] ?? 'alerta'}, cancelado no dispositivo em 5 s`);
+  if (e.type === 'CRASH') parts.push('pedido no dispositivo');
   if (d.detectedBy === 'server') parts.push('detectado pelo servidor');
   return parts.join(', ');
 }
@@ -601,7 +601,7 @@ function echoFigure(p, width, { labels = true } = {}) {
 
 const echoLegend = (p) => `<div class="echo-legend">
   <span><i class="sw l"></i>Esquerda</span><span><i class="sw r"></i>Direita</span>
-  ${p?.thr != null ? `<span><i class="sw thr"></i>Limiar ajustado (${fmtNum(p.thr)} cm)</span>` : ''}
+  ${p?.thr != null ? `<span><i class="sw thr"></i>Início do aviso (${fmtNum(p.thr)} cm)</span>` : ''}
   <span><i class="sw near"></i>Quase colisão (abaixo de ${fmtNum(nearCm(p))} cm)</span></div>`;
 
 /* gráfico de linhas no tempo, com dica ao passar o mouse */
@@ -965,7 +965,7 @@ views['ao-vivo'] = {
         </div>
       </div>
       <div class="chart" id="lvChart"></div><div class="tip" id="lvTip" hidden></div>
-      <div class="legend"><span><i class="sw l"></i>Esquerda</span><span><i class="sw r"></i>Direita</span><span><i class="sw thr"></i>Limiar ajustado</span><span><i class="sw near"></i>Quase colisão</span></div>
+      <div class="legend"><span><i class="sw l"></i>Esquerda</span><span><i class="sw r"></i>Direita</span><span><i class="sw thr"></i>Início do aviso</span><span><i class="sw near"></i>Quase colisão</span></div>
     </section>`,
   after() {
     document.querySelectorAll('[data-win]').forEach((b) => b.addEventListener('click', () => {
@@ -1023,7 +1023,7 @@ views['ao-vivo'] = {
       pts: series ?? [], windowMs: state.windowMs, unit: 'cm',
       bands: [{ from: 0, to: near, fill: 'var(--near-wash)' }],
       series: [
-        { key: 'thr', name: 'Limiar', color: 'var(--text-3)', stepped: true, width: 1.25, dash: '4 4' },
+        { key: 'thr', name: 'Início do aviso', color: 'var(--text-3)', stepped: true, width: 1.25, dash: '4 4' },
         { key: 'distL', name: 'Esquerda', label: 'Esq.', color: 'var(--left)', width: 2 },
         { key: 'distR', name: 'Direita', label: 'Dir.', color: 'var(--right)', width: 2 },
       ],
@@ -1083,7 +1083,7 @@ views.ocorrencias = {
     const f = state.eventFilter;
     let list, empty;
     if (f === 'pending') { list = pend; empty = '<div class="empty"><strong>Tudo em dia</strong>Nenhuma ocorrência esperando confirmação.</div>'; }
-    else if (f === 'dismissed') { list = dism; empty = '<div class="empty"><strong>Nenhum alerta cancelado</strong>Quando a pessoa aperta o botão nos 5 s depois de uma queda ou batida ("Estou bem"), o registro fica aqui, sem alarme.</div>'; }
+    else if (f === 'dismissed') { list = dism; empty = '<div class="empty"><strong>Nenhum alerta cancelado</strong>Quando a pessoa passa a mão no sensor nos 5 s depois de uma queda ou batida ("Estou bem"), o registro fica aqui, sem alarme.</div>'; }
     else if (f === 'serious') { list = crit; empty = '<div class="empty"><strong>Nenhuma ocorrência crítica</strong>Quedas, batidas, pedidos de ajuda e saídas da zona segura aparecem aqui.</div>'; }
     else if (f === 'approach') { list = appr; empty = '<div class="empty"><strong>Nenhuma quase colisão</strong>Obstáculos que chegam perto rápido demais aparecem aqui.</div>'; }
     else { list = state.events; empty = '<div class="empty"><strong>Nada registrado ainda</strong>As ocorrências aparecem aqui assim que o dispositivo mandar alguma.</div>'; }
@@ -1663,7 +1663,7 @@ views.mapa = {
     setHTML($('#mpAnchor'), anc
       ? `<p class="res ok">Âncora ativa: raio de ${fmtNum(anc.radiusM)} m, expira em <b>${fmtLeft((anc.expiresAt ?? 0) - Date.now())}</b>. Sair dela gera alerta como qualquer zona segura.</p>
         <div class="actions"><button class="btn" type="button" data-anchor="remove">Remover âncora</button></div>`
-      : `<p class="explain">Cria uma zona segura temporária onde ${esc(d ? deviceName(d) : 'o dispositivo')} está agora (raio de ${fmtNum(def.radiusM)} m, por ${fmtNum(def.hours)} h). No dispositivo: 2 cliques rápidos no botão fazem o mesmo.</p>
+      : `<p class="explain">Cria uma zona segura temporária onde ${esc(d ? deviceName(d) : 'o dispositivo')} está agora (raio de ${fmtNum(def.radiusM)} m, por ${fmtNum(def.hours)} h). No dispositivo: passar a mão 2 vezes rápido na frente do sensor faz o mesmo.</p>
         <div class="actions"><button class="btn primary" type="button" data-anchor="create" ${has ? '' : 'disabled'}>${ic('anchor')}Criar âncora aqui</button></div>
         ${has ? '' : '<p class="explain">Precisa de uma posição do dispositivo (GPS ou local por Wi-Fi).</p>'}`);
 
@@ -1719,7 +1719,7 @@ views.movimento = {
     <section class="panel">
       <div class="section-head"><h2>Quedas e batidas</h2><a class="aside" href="#/ocorrencias">Todas as ocorrências</a></div>
       <ul class="list" id="mvList"></ul>
-      <p class="explain">Queda: o corpo fica sem peso (abaixo de 0,5 g), bate (2 g ou mais) e continua inclinado depois de 2 segundos. Pulos, corrida e degraus têm o mesmo começo, mas a pessoa continua de pé, por isso não viram alerta. Queda e batida só chegam aqui 5 s depois: nesse tempo o dispositivo pisca em âmbar e apita, e 1 clique no botão cancela ("Estou bem", aparece como alerta cancelado). Batida: pancada de ${fmtNum(impactOf(current()), 1)} g ou mais (ajustável na calibração, tela Dispositivo).</p>
+      <p class="explain">Queda: o corpo fica sem peso (abaixo de 0,5 g), bate (2 g ou mais) e continua inclinado depois de 2 segundos. Pulos, corrida e degraus têm o mesmo começo, mas a pessoa continua de pé, por isso não viram alerta. Queda e batida só chegam aqui 5 s depois: nesse tempo o dispositivo pisca em âmbar e apita, e passar a mão 1 vez na frente do sensor cancela ("Estou bem", aparece como alerta cancelado). Batida: pancada de ${fmtNum(impactOf(current()), 1)} g ou mais (ajustável na calibração, tela Dispositivo).</p>
     </section>`,
   refresh() {
     const d = current();
@@ -2024,7 +2024,7 @@ views.dispositivo.loadEmail = async function loadEmail() {
 function phoneSteps(ap, pw) {
   return `<div class="qr" aria-hidden="true">${wifiQr(ap, pw)}</div>
     <ol class="steps">
-      <li>Dê <b>3 cliques rápidos</b> no botão do EchoMap. O LED fica azul, pulsando.</li>
+      <li>Passe a mão <b>3 vezes rápido</b> na frente do sensor do EchoMap. O LED fica azul, pulsando.</li>
       <li>No celular, aponte a câmera para o código ou entre na rede <code>${esc(ap)}</code> com a senha <code>${esc(pw)}</code>.</li>
       <li>A página abre sozinha (ou abra <code>192.168.4.1</code>). Toque na rede da casa, digite a senha e toque em <b>Testar e salvar</b>.</li>
     </ol>`;

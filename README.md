@@ -4,7 +4,7 @@
 
 **Colete vestível com ESP32 que sente obstáculos dos dois lados e avisa pela vibração. Ele também percebe quedas e batidas e informa a família em tempo real. As quase colisões viram um mapa das barreiras da cidade.**
 
-Projeto da disciplina **Sistemas Embarcados – CESAR School (2026.1)** · Grupo 19 · firmware 2.0.
+Projeto da disciplina **Sistemas Embarcados – CESAR School (2026.1)** · Grupo 19 · firmware 2.1.
 
 ![Painel do EchoMap: tela Início com a pessoa acompanhada, distâncias dos dois lados, último local e ocorrências recentes](docs/img/telas/inicio.png)
 
@@ -34,7 +34,7 @@ O nome junta as duas metades do projeto. O **eco** é o som que os sensores ultr
 O EchoMap faz três coisas:
 
 1. **Protege na hora, sem depender de internet.** Dois sensores ultrassônicos, um em cada ombro, medem a distância até o que está à esquerda e à direita. Um motor de vibração do mesmo lado avisa no corpo, e a vibração fica mais rápida e forte quanto mais perto e mais rápido o obstáculo chega. Uma parede parada ao lado só gera um toque leve. Uma bicicleta se aproximando gera um aviso forte.
-2. **Mantém a família informada.** Quedas, batidas, pedidos de ajuda (botão segurado) e saídas da zona segura chegam ao painel web em segundos, e também por e-mail. Antes de avisar uma queda ou batida, o colete espera 5 s: se a pessoa estiver bem, um clique no botão cancela o alarme.
+2. **Mantém a família informada.** Quedas, batidas, pedidos de ajuda (mão parada na frente do sensor) e saídas da zona segura chegam ao painel web em segundos, e também por e-mail. Antes de avisar uma queda ou batida, o colete espera 5 s: se a pessoa estiver bem, passar a mão na frente do sensor cancela o alarme.
 3. **Mostra onde a cidade é perigosa.** Cada quase colisão com posição de GPS entra num mapa de calor. Os trechos onde elas se repetem viram **áreas críticas**, que podem ser exportadas em GeoJSON ou CSV para levar à prefeitura ou a um sistema de mapas.
 
 Quem acompanha (pais, cuidadores, avaliadores) usa o painel no computador ou no celular, na mesma rede ou de qualquer lugar pela versão na nuvem.
@@ -52,7 +52,7 @@ O caminho de uma leitura até a tela do responsável:
 5. O **painel web** recebe tudo em tempo real por WebSocket. Pelo painel, o responsável confirma ocorrências, edita zonas seguras e manda comandos ao colete (vibrar para localizar, testar sensores, calibrar, trocar o Wi-Fi).
 6. Opcionalmente, uma **ponte** espelha leituras e ocorrências numa instância na AWS. Se a internet cair, o painel local continua igual e a fila sobe depois.
 
-O firmware usa **FreeRTOS** com 7 tarefas divididas nos dois núcleos da ESP32. O núcleo 1 cuida do tempo real: sensores a cada 60 ms, vibração a cada 10 ms e LED. O núcleo 0 cuida de acelerômetro, botão, GPS e rede. Um mutex protege o estado compartilhado. Uma fila leva os eventos, e um semáforo liberado pela interrupção do botão acorda a tarefa dele. Detalhes em [`esp32-esp8266/README.md`](esp32-esp8266/README.md).
+O firmware usa **FreeRTOS** com 7 tarefas divididas nos dois núcleos da ESP32. O núcleo 1 cuida do tempo real: sensores a cada 60 ms, vibração a cada 10 ms e LED. O núcleo 0 cuida de acelerômetro, sensor IR de aproximação, GPS e rede. Um mutex protege o estado compartilhado. Uma fila leva os eventos, e um semáforo liberado pela interrupção do sensor IR acorda a tarefa dele. Detalhes em [`esp32-esp8266/README.md`](esp32-esp8266/README.md).
 
 ### O que o colete faz sozinho
 
@@ -61,11 +61,13 @@ O firmware usa **FreeRTOS** com 7 tarefas divididas nos dois núcleos da ESP32. 
 | Parede ou pessoa parada ao lado | toque curto e suave só naquele lado, sem ocorrência |
 | Algo se aproximando | pulsos que aceleram e ficam mais fortes de 120 cm até 30 cm |
 | Impacto em até 1,5 s, ou menos de 25 cm | vibração dupla forte e ocorrência **Quase colisão** (`NEAR_MISS`) |
-| Queda ou batida forte | pré-alerta de 5 s (LED âmbar e vibração que acelera); sem clique, vira **Queda** ou **Impacto** |
-| 1 clique durante o pré-alerta | "Estou bem": cancela e registra como descartado |
-| Botão segurado 1,5 s | pedido de ajuda (SOS) na hora |
-| 2 cliques | **âncora rápida**: zona segura de 100 m por 4 h onde a pessoa está |
-| 3 cliques | abre o portal para configurar o Wi-Fi pelo celular |
+| Queda ou batida forte | pré-alerta de 5 s (LED âmbar e vibração que acelera); sem gesto, vira **Queda** ou **Impacto** |
+| 1 gesto durante o pré-alerta | "Estou bem": cancela e registra como descartado |
+| Mão parada na frente do sensor por 3 s | pedido de ajuda (SOS) na hora |
+| 2 gestos | **âncora rápida**: zona segura de 100 m por 4 h onde a pessoa está |
+| 3 gestos | abre o portal para configurar o Wi-Fi pelo celular |
+
+Desde o firmware 2.1 não há botão: um **gesto** é aproximar e afastar a mão do sensor infravermelho (MH-sensor-series), a poucos centímetros dele.
 | Parado por 2 min | economia de energia: sensores a 1 leitura/s e Wi-Fi em modo de baixo consumo; acorda no primeiro movimento |
 
 ## O circuito
@@ -78,8 +80,9 @@ Tudo se liga a uma **ESP32 DevKit de 38 pinos** (ESP32-D0WD-V3, 4 MB, USB-C com 
 - **Motores de vibração MV50 (um de cada lado):** cada módulo já tem o transistor e o diodo de proteção. O GPIO manda só um sinal **PWM de 20 kHz** (acima da audição, então o motor não chia), e a largura do pulso define a força. Os motores puxam de 60 a 100 mA na partida, por isso ficam no 5 V e não no 3,3 V. Um **capacitor de 100 µF** perto deles segura o pico e evita que a ESP32 reinicie.
 - **Acelerômetro MPU-6050:** conversa pelo barramento **I²C** a 400 kHz nos GPIO 26 e 27, porque os pinos padrão 21 e 22 estão com o LED. No boot ele mede a gravidade parado e usa essa posição como referência de "em pé".
 - **GPS NEO-6M:** manda frases de texto (NMEA) pela **UART2** a 9600 baud. A ESP32 só precisa ouvir o TX do GPS no GPIO 16.
-- **Potenciômetro:** o cursor vai a uma entrada analógica (ADC) e define a distância a partir da qual o colete começa a avisar, de 20 a 200 cm.
-- **LED RGB e botão:** o LED mostra o modo e os estados (verde, amarelo e vermelho no radar, azul no portal, âmbar no pré-alerta). O botão usa o pull-up interno e gera uma interrupção ao ser apertado.
+- **Distância de aviso (sem potenciômetro):** desde o firmware 2.1 o colete não tem mais potenciômetro. A distância a partir da qual ele começa a avisar é fixa, **120 cm** (`ALERT_START_CM` no `config.h`), e vale para a vibração e para a cor do LED.
+- **LED RGB:** mostra o modo e os estados (verde, amarelo e vermelho no radar, azul no portal, âmbar no pré-alerta).
+- **Sensor IR de aproximação (MH-sensor-series), no lugar do botão:** o módulo emite infravermelho e mede o reflexo. A saída digital **D0** vai a LOW quando a mão chega perto e gera uma interrupção, como o botão fazia. A saída analógica **A0** vai a um ADC e só serve para ajustar o alcance no trimpot do módulo. Ele fica no **3,3 V**: no 5 V, o D0 sairia com 5 V, mais do que a ESP32 aceita.
 
 Pinos usados:
 
@@ -90,12 +93,11 @@ Pinos usados:
 | MV50 esquerdo / direito | IN 13 / IN 14 | PWM (LEDC) a 20 kHz |
 | MPU-6050 (GY-521) | SDA 26 · SCL 27 | I²C, endereço 0x68 |
 | GPS NEO-6M (GY-GPS6MV2) | TX do GPS → 16 · RX do GPS ← 17 | UART2, 9600 baud |
-| Potenciômetro WH148 10 kΩ | cursor → 35 | ADC1 |
 | LED RGB catodo comum | R 21 · G 22 · B 23 | digital, 220–330 Ω em cada cor |
-| Push-button 6×6 mm | 4 | interrupção, pull-up interno |
+| Sensor IR MH-sensor-series | D0 → 4 · A0 → 35 | D0 com interrupção · A0 no ADC1 (só diagnóstico) |
 | Bateria (prevista) | 34 | ADC1, divisor ainda não montado |
 
-Alimentação: os HC-SR04 e os MV50 ficam no 5 V (VIN). O potenciômetro, o GPS e o MPU-6050 ficam no 3,3 V. Todos os GND são comuns. A bateria de 3,7 V com carregador TP4056 e elevador MT3608 está prevista e ainda não foi montada.
+Alimentação: os HC-SR04 e os MV50 ficam no 5 V (VIN). O GPS, o MPU-6050 e o sensor IR ficam no 3,3 V. Todos os GND são comuns. A bateria de 3,7 V com carregador TP4056 e elevador MT3608 está prevista e ainda não foi montada.
 
 | Componente | Qtd. | Função |
 |---|---|---|
@@ -104,9 +106,8 @@ Alimentação: os HC-SR04 e os MV50 ficam no 5 V (VIN). O potenciômetro, o GPS 
 | Módulo de vibração MV50 + capacitor 100 µF | 2 | aviso tátil de cada lado |
 | MPU-6050 (GY-521) | 1 | queda, batida e inclinação |
 | GPS NEO-6M (GY-GPS6MV2) | 1 | posição, zonas seguras e mapa de barreiras |
-| Potenciômetro WH148 10 kΩ | 1 | distância de aviso (20–200 cm) |
 | LED RGB 5 mm + 3 resistores de 220–330 Ω | 1 | estado e modo |
-| Push-button 6×6 mm | 1 | modo, âncora, portal, SOS e "Estou bem" |
+| Sensor IR de aproximação MH-sensor-series (A0, D0, VCC, GND) | 1 | modo, âncora, portal, SOS e "Estou bem" por gestos (no lugar do botão) |
 
 <p align="center"><img src="docs/img/montagem-protoboard.jpg" alt="Montagem do circuito na protoboard" width="560"></p>
 
@@ -215,7 +216,7 @@ Se o computador estiver numa rede de 5 GHz, o painel avisa. Funciona se o rotead
 
 ### Jeito 2: pelo celular
 
-1. Dê **3 cliques rápidos** no botão do EchoMap (ou, no painel, **Dispositivo → Conectar pelo celular → Abrir o portal no dispositivo**). O LED fica azul, pulsando. Na primeira vez, sem rede salva, o portal abre sozinho.
+1. Passe a mão **3 vezes rápido** na frente do sensor do EchoMap (ou, no painel, **Dispositivo → Conectar pelo celular → Abrir o portal no dispositivo**). O LED fica azul, pulsando. Na primeira vez, sem rede salva, o portal abre sozinho.
 2. No celular, entre na rede **`EchoMap-node1`**, senha **`echomap123`**, ou aponte a câmera para o QR code da tela Dispositivo.
 3. A página abre sozinha (se não abrir, acesse `192.168.4.1`). Toque na rede da casa, digite a senha e toque em **Testar e salvar**. Depois volte o celular para a sua rede.
 
@@ -296,7 +297,7 @@ A EC2 (AWS Academy Learner Lab, `t3.small`, Docker e Caddy com HTTPS do Let's En
 | Case central | Suporte "farol" (ultrassônico + motor) | Case do GPS no ombro |
 |---|---|---|
 | ![Case central](hardware/cad/renders/central_case/iso.png) | ![Suporte farol com o cone do ultrassônico](hardware/cad/renders/headlight_haptic_mount/iso.png) | ![Case do GPS](hardware/cad/renders/gps_shoulder_case/iso.png) |
-| ESP32, MPU-6050 em prateleira rígida, potenciômetro, LED, botão e USB-C acessível | HC-SR04 por fora, com o cone de 15° livre; motor MV50 por dentro, encostado no peito | NEO-6M com só 1,2 mm de plástico sobre a antena |
+| ESP32, MPU-6050 em prateleira rígida, LED, botão e USB-C acessível (o modelo ainda é o da versão com potenciômetro e botão: o furo do potenciômetro fica vazio e o sensor IR ainda não tem encaixe) | HC-SR04 por fora, com o cone de 15° livre; motor MV50 por dentro, encostado no peito | NEO-6M com só 1,2 mm de plástico sobre a antena |
 
 Todos os cases são **sem parafuso** (snap-fit, catraca e dobradiça viva), feitos em Python com build123d. Um script (`verify.py`) confere cada peça antes de exportar: malha fechada, colisão com cada componente e com o cone do sensor, deformação dos encaixes e balanço sem suporte de impressão. STL e STEP prontos, cartão de tolerância e guia de impressão em [`hardware/cad/`](hardware/cad/).
 
@@ -307,7 +308,7 @@ Todos os cases são **sem parafuso** (snap-fit, catraca e dobradiça viva), feit
   2. build do PlatformIO, com uso de RAM e Flash no resumo;
   3. `npm test` do painel;
   4. higiene do repositório: nenhum segredo versionado e nenhuma imagem quebrada nos README.
-- **Firmware testado sem a placa:** queda e batida (17 cenários), TTC (13), pré-alerta (14), energia (8), linguagem háptica (13), calibração (13), cliques (7) e assinatura de Wi-Fi (10).
+- **Firmware testado sem a placa:** queda e batida (17 cenários), TTC (13), pré-alerta (14), energia (8), linguagem háptica (13), calibração (13), gestos (7) e assinatura de Wi-Fi (10).
 - **Servidor:** 10 conjuntos de testes. Cobrem protocolo, login e papéis, áreas críticas, e-mail, nuvem, painel, eventos, calibração, zonas e âncora, e cabo USB.
 
 ## Estrutura do repositório
@@ -325,14 +326,14 @@ Todos os cases são **sem parafuso** (snap-fit, catraca e dobradiça viva), feit
 
 ## Status
 
-Atualizado em 30/11/2026 (firmware 2.0).
+Atualizado em 12/12/2026 (firmware 2.1, sem potenciômetro).
 
 | Parte | Situação |
 |---|---|
-| Firmware com FreeRTOS: 2 ultrassônicos, 2 motores MV50, LED, botão e potenciômetro | pronto |
+| Firmware com FreeRTOS: 2 ultrassônicos, 2 motores MV50, LED e sensor IR de gestos (sem potenciômetro e sem botão desde o 2.1) | pronto |
 | Quase colisão por tempo até o impacto (TTC) e linguagem háptica de 7 padrões | pronto, testado no PC |
 | Queda, batida e inclinação (MPU-6050) com pré-alerta "Estou bem" | pronto, testado no PC |
-| GPS, zonas seguras editáveis e âncora rápida (2 cliques) | pronto |
+| GPS, zonas seguras editáveis e âncora rápida (2 gestos) | pronto |
 | Local interno pelo Wi-Fi quando o GPS não pega | pronto |
 | Calibração assistida (30 s andando) e economia de energia | pronto |
 | Wi-Fi pelo painel, pelo celular ou pela Serial, com teste antes de salvar e servidor achado sozinho | pronto |
@@ -366,8 +367,8 @@ Atualizado em 30/11/2026 (firmware 2.0).
 | NMEA | Formato de texto das frases do GPS (posição, satélites, precisão). |
 | HDOP | Indicador de precisão do GPS: quanto menor, melhor. O firmware estima a precisão em metros como HDOP × 5. |
 | Fix | Momento em que o GPS tem satélites suficientes para calcular a posição. |
-| ADC | Conversor analógico-digital. Lê a posição do potenciômetro (e, no futuro, a tensão da bateria). |
-| Pull-up | Resistor interno que mantém o pino do botão em nível alto até ele ser apertado. |
+| ADC | Conversor analógico-digital. No futuro, vai ler a tensão da bateria (GPIO 34). |
+| Pull-up | Resistor que mantém o pino do sensor IR (D0) em nível alto enquanto nada está perto. |
 | Brownout | Reinício da ESP32 por queda de tensão. O capacitor de 100 µF dos motores evita isso. |
 
 **Firmware**
@@ -375,14 +376,15 @@ Atualizado em 30/11/2026 (firmware 2.0).
 | Termo | O que é |
 |---|---|
 | FreeRTOS | Sistema operacional de tempo real. Divide o firmware em tarefas que rodam em paralelo. |
-| Task (tarefa) | Cada rotina do FreeRTOS com período e prioridade próprios (sensores, vibração, IMU, GPS, botão, LED, rede). |
+| Task (tarefa) | Cada rotina do FreeRTOS com período e prioridade próprios (sensores, vibração, IMU, GPS, gestos, LED, rede). |
 | Mutex, fila e semáforo | Mecanismos do FreeRTOS para proteger dados compartilhados, passar eventos entre tarefas e acordar uma tarefa a partir de uma interrupção. |
-| ISR | Rotina de interrupção: o código que roda no instante em que o botão é apertado. |
+| ISR | Rotina de interrupção: o código que roda no instante em que a mão chega perto do sensor IR. |
+| Gesto | Aproximar e afastar a mão do sensor IR. Faz o papel do clique do antigo botão. |
 | EMA | Média móvel exponencial. Suaviza a leitura dos ultrassônicos. |
 | TTC | Tempo até o impacto: distância dividida pela velocidade de aproximação. TTC ≤ 1,5 s gera quase colisão. |
 | Histerese | Folga entre ligar e desligar um aviso, para ele não ficar piscando no limite. |
 | Linguagem háptica | Os 7 padrões de vibração com significado: obstáculo parado, aproximação, aproximação rápida, pré-alerta, batimento, confirmação e localizar. |
-| Pré-alerta | Os 5 s entre detectar uma queda ou batida e avisar a família. Um clique cancela ("Estou bem"). |
+| Pré-alerta | Os 5 s entre detectar uma queda ou batida e avisar a família. Um gesto cancela ("Estou bem"). |
 | Calibração assistida | 30 s andando para ajustar o limite de batida ao passo da pessoa e a histerese ao ruído dos sensores. |
 | Welford | Método para calcular média e desvio padrão sem guardar todas as amostras. Usado na calibração. |
 | NVS | Memória não volátil da ESP32. Guarda rede Wi-Fi, servidor e calibração entre reinícios. |
@@ -413,11 +415,11 @@ Atualizado em 30/11/2026 (firmware 2.0).
 | Ocorrência | Qualquer evento registrado: quase colisão, queda, batida, SOS, saída de zona, âncora, dispositivo offline. |
 | `NEAR_MISS` | Quase colisão: impacto previsto em até 1,5 s ou obstáculo a menos de 25 cm. |
 | `FALL` / `IMPACT` | Queda (queda livre, pancada e ficou deitado) e batida forte (pancada sem queda). |
-| `CRASH` / SOS | Pedido de ajuda: botão segurado por 1,5 s. |
+| `CRASH` / SOS | Pedido de ajuda: mão parada na frente do sensor IR por 3 s. |
 | `DISMISSED` | Queda ou batida cancelada pela própria pessoa no "Estou bem". |
 | Ciente | Marcação do responsável de que viu a ocorrência. |
 | Zona segura | Círculo no mapa (centro e raio). Sair dele gera alerta. Também chamada de geofence. |
-| Âncora rápida | Zona segura temporária (100 m por 4 h) criada onde a pessoa está, com 2 cliques no botão ou pelo painel. |
+| Âncora rápida | Zona segura temporária (100 m por 4 h) criada onde a pessoa está, com 2 gestos no sensor IR ou pelo painel. |
 | Assinatura de Wi-Fi | As 3 redes mais fortes (BSSID e sinal) que o colete vê. Serve para reconhecer um local interno sem GPS. |
 | BSSID | Identificador único de um roteador Wi-Fi. |
 | Área crítica (hotspot) | Trecho de rua onde as quase colisões e batidas se repetem. |

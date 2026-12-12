@@ -695,8 +695,8 @@ void netBegin(bool forcePortal) {
     Serial.printf("[NET] Conectando em \"%s\" (servidor: %s)...\n", cfg.ssid,
                   brokerAuto() ? (brokerKnown ? "auto, tentando o ultimo achado" : "auto") : cfg.host);
   }
-  if (!configured() || forcePortal) startPortal(configured() ? "botao no boot" : "nenhuma rede configurada", !configured());
-  Serial.println("[NET] Dica: para trocar de rede, digite aqui  wifi \"nome da rede\" \"senha\"  ou de 3 cliques no botao (abre o portal).");
+  if (!configured() || forcePortal) startPortal(configured() ? "sensor IR no boot" : "nenhuma rede configurada", !configured());
+  Serial.println("[NET] Dica: para trocar de rede, digite aqui  wifi \"nome da rede\" \"senha\"  ou passe a mao 3 vezes no sensor IR (abre o portal).");
 }
 
 static volatile bool powerSaveWanted = false;
@@ -778,7 +778,7 @@ void netService() {
 
   if (portalRequested) {
     portalRequested = false;
-    startPortal("pedido pelo botao, painel ou Serial");
+    startPortal("pedido pelo sensor IR, painel ou Serial");
   }
   if (forgetRequested) {
     forgetRequested = false;

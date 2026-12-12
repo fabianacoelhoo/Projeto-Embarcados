@@ -32,7 +32,7 @@ Tópico: `echomap/<deviceId>/<canal>`, com payload JSON. O `deviceId` identifica
 
 | Tópico | Publisher | Subscriber | Payload (exemplo) | Situação |
 |---|---|---|---|---|
-| `echomap/node1/telemetry` | ESP32 | back-end | `{"t":5230,"mode":"RADAR","distL":87.2,"rawL":88.0,"distR":-1.0,"rawR":-1.0,"vibL":0.40,"vibR":0.00,"thr":120,"pot":0.55}` | implementado |
+| `echomap/node1/telemetry` | ESP32 | back-end | `{"t":5230,"mode":"RADAR","distL":87.2,"rawL":88.0,"distR":-1.0,"rawR":-1.0,"vibL":0.40,"vibR":0.00,"thr":120}` | implementado |
 | `echomap/node1/events` | ESP32 | back-end | `{"event":"NEAR_MISS","side":"L","value":62.0,"reason":"ttc","ttc":0.8,"v":78,"t":6110}` · `{"event":"CRASH","t":9020}` · `{"event":"FALL","value":3.52,"unit":"g","t":7420}` · `{"event":"IMPACT","value":4.10,"unit":"g","t":9050}` · `{"event":"DISMISSED","cause":"FALL","value":3.52,"unit":"g","t":7420}` | implementado |
 | `echomap/node1/location` | ESP32 (GPS) | back-end | `{"lat":-8.059280,"lon":-34.872030,"acc":6.5,"hdop":1.30,"sats":8,"speed":0.12,"t":6000}` | implementado |
 | `echomap/node1/imu` | ESP32 (MPU-6050) | back-end | `{"ax":0.02,"ay":-0.01,"az":0.99,"gx":0.3,"gy":-0.2,"gz":0.1,"gMax":1.01,"tilt":4,"t":5230}` | implementado |

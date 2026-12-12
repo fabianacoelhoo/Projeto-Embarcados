@@ -52,7 +52,7 @@ out.append(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" vi
 out.append('<defs><marker id="ponta" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">'
            '<path d="M0,0 L10,4 L0,8 z" fill="#475569"/></marker></defs>')
 rect(0, 0, W, H, "#ffffff", rx=0)
-t(50, 54, "EchoMap — Arquitetura do sistema (firmware 2.0)", 28, peso=700)
+t(50, 54, "EchoMap — Arquitetura do sistema (firmware 2.1)", 28, peso=700)
 t(50, 84, "Do colete ao painel dos responsáveis · gerado por docs/img/gerar_arquitetura.py · "
   "tracejado = previsto, ainda não montado", 14, "#6b7280")
 out.append(f'<line x1="50" y1="102" x2="{W-50}" y2="102" stroke="#FF6000" stroke-width="3"/>')
@@ -67,8 +67,7 @@ y = 152
 y = caixa(50, y, 410, "Case central (bolso 78 × 160)", [
     "ESP32 DevKit 38 pinos (D0WD-V3, CP2102)",
     "MPU-6050 em prateleira rígida e plana",
-    "Potenciômetro WH148: limiar 20–200 cm",
-    "LED RGB 5 mm · push-button 6×6 mm",
+    "LED RGB 5 mm · sensor IR de gestos (MH)",
     "USB-C acessível por fora",
 ], "#0f766e") + 14
 y = caixa(50, y, 410, "2× suporte “farol” na alça de 60 mm", [
@@ -102,9 +101,9 @@ y = caixa(510, y, 440, "Core 1 (tempo real dos sensores)", [
 y = caixa(510, y, 440, "Core 0 (eventos e rede)", [
     "▸ TaskImu · 5 ms (200 Hz) · prioridade 3",
     "queda, batida, inclinação · pré-alerta de 5 s",
-    "▸ TaskButton · interrupção · gestos",
-    "1 clique: radar ↔ autoteste · 2: âncora rápida",
-    "3: portal Wi-Fi · 1,5 s: SOS · pré-alerta: “Estou bem”",
+    "▸ TaskButton · interrupção do sensor IR · gestos",
+    "1 gesto IR: radar ↔ autoteste · 2: âncora rápida",
+    "3: portal Wi-Fi · mão parada 3 s: SOS · “Estou bem”",
     "▸ TaskGps · 20 ms · NMEA (TinyGPSPlus)",
     "▸ TaskComms · 20 ms · Wi-Fi, MQTT, Serial, comandos",
 ], "#1d4ed8") + 14

@@ -31,6 +31,7 @@ const deviceId = opt('device', 'node1');
 const prefix = opt('prefix', 'echomap');
 const home = { lat: Number(opt('lat', -8.109656)), lon: Number(opt('lon', -34.906301)) }; /* zona Casa do config.json */
 const NEAR_MISS_CM = 25; /* TTC_CLOSE_CM do config.h: vai na telemetria como "near" */
+const ALERT_START_CM = 120; /* config.h: distancia fixa de aviso (sem potenciometro), vai como "thr" */
 const PRE_ALERT_MS = 5000; /* igual ao config.h */
 const cancelRate = Math.min(1, Math.max(0, Number(opt('cancelar', 0.4))));
 
@@ -70,15 +71,13 @@ function tickTelemetry() {
   const rawR = sideDistance(t * 0.8, 2.1);
   filtL = filter(filtL, rawL);
   filtR = filter(filtR, rawR);
-  const pot = 0.5 + 0.35 * Math.sin(t / 40);
-  const thr = 20 + pot * (200 - 20);
 
   pub('telemetry', {
     t: millis(), mode,
     distL: +filtL.toFixed(1), rawL: +rawL.toFixed(1),
     distR: +filtR.toFixed(1), rawR: +rawR.toFixed(1),
     vibL: +vibration(filtL).toFixed(2), vibR: +vibration(filtR).toFixed(2),
-    thr: Math.round(thr), pot: +pot.toFixed(2),
+    thr: ALERT_START_CM,
     near: NEAR_MISS_CM,
   });
 

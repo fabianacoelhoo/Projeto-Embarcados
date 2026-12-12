@@ -1,7 +1,7 @@
 /*=====================================================*/
 /* EchoMap - No Principal (prototipo de bancada)         */
 /* ESP32 + FreeRTOS                                      */
-/* 2x HC-SR04 + potenciometro + botao + LED RGB + 2 motores de vibracao (MV50) */
+/* 2x HC-SR04 + sensor IR de aproximacao (no lugar do botao) + LED RGB + 2 motores MV50 */
 /* + GPS NEO-6M (UART2) + MPU-6050 (I2C)                    */
 /*=====================================================*/
 
@@ -47,12 +47,10 @@ struct SideState {
 struct SensorState {
   SideState left;
   SideState right;
-  float potNormalized = 0;
 };
 
 struct AppState {
   Mode mode = MODE_RADAR;
-  float lastThr = DIST_MIN_CM;
   float vibL = 0; /* intensidade atual de cada motor (0..1), so para telemetria */
   float vibR = 0;
 };
@@ -145,7 +143,7 @@ volatile bool calibrating = false;
 /* economia de energia: decidida na TaskImu (PowerManager), aplicada aqui */
 TaskHandle_t sensorTaskHandle = NULL;
 volatile bool powerIdle = false;
-volatile bool wakeRequested = false; /* botao: a TaskImu acorda na proxima amostra */
+volatile bool wakeRequested = false; /* gesto no sensor IR: a TaskImu acorda na proxima amostra */
 
 void applyPowerChange(PowerChange c) {
   if (c == PowerChange::None) return;
@@ -160,7 +158,7 @@ void applyPowerChange(PowerChange c) {
     Serial.println("[ENERGIA] Movimento: modo ativo.");
   }
 }
-bool bootPortalRequested = false;    /* botao segurado ao ligar */
+bool bootPortalRequested = false;    /* mao no sensor IR ao ligar (so com IR_BOOT_PORTAL 1) */
 volatile bool sensorsPaused = false; /* teste de sensores em andamento: a leitura normal espera */
 volatile bool diagRequested = false; /* "sensores" na Serial ou "Testar sensores" no painel */
 
@@ -281,7 +279,7 @@ void computeCrashFlash(float &r, float &g, float &b) {
 }
 
 /*=====================================================*/
-/* Task 1 - Sensores (2x HC-SR04, potenciometro)         */
+/* Task 1 - Sensores (2x HC-SR04)                        */
 /*=====================================================*/
 void updateSide(SideState &side, float raw) {
   if (raw < 0) {
@@ -344,8 +342,6 @@ void TaskSensors(void * /* pvParameters */) {
     TtcResult resL = ttcL.update(rawL, tL);
     TtcResult resR = ttcR.update(rawR, tR);
 
-    int potRaw = analogRead(PIN_POT);
-
     xSemaphoreTake(stateMutex, portMAX_DELAY);
     updateSide(sensorState.left, rawL);
     updateSide(sensorState.right, rawR);
@@ -353,7 +349,6 @@ void TaskSensors(void * /* pvParameters */) {
     calibrator.addEcho(1, rawR);
     sensorState.left.level = resL.level;
     sensorState.right.level = resR.level;
-    sensorState.potNormalized = potRaw / 4095.0f;
     xSemaphoreGive(stateMutex);
 
     reportNearMiss(resL, 'L');
@@ -405,23 +400,33 @@ void TaskButton(void * /* pvParameters */) {
       handleGesture(clicks.tick(millis()));
       continue;
     }
-    vTaskDelay(pdMS_TO_TICKS(BUTTON_DEBOUNCE_MS));
-    if (digitalRead(PIN_BUTTON) != LOW) continue; /* ruido */
+    vTaskDelay(pdMS_TO_TICKS(IR_DEBOUNCE_MS));
+    if (digitalRead(PIN_IR_D0) != LOW) continue; /* ruido */
     wakeRequested = true; /* qualquer clique sai da economia de energia */
 
-    /* o alerta do clique longo sai assim que completa 1,5 s, sem esperar soltar o botao */
+    /* o SOS sai assim que a mao completa IR_LONGPRESS_MS parada na frente, sem esperar ela sair */
     uint32_t pressStart = millis();
+    uint32_t highSince = 0; /* 0 = D0 em LOW (mao na frente) */
     bool longFired = false;
-    while (digitalRead(PIN_BUTTON) == LOW) {
-      if (!longFired && millis() - pressStart >= BUTTON_LONGPRESS_MS) {
+    for (;;) {
+      uint32_t now = millis();
+      if (digitalRead(PIN_IR_D0) == LOW) {
+        highSince = 0;
+      } else if (highSince == 0) {
+        highSince = now | 1;
+      } else if (now - highSince >= IR_RELEASE_MS) {
+        break; /* mao saiu de verdade (HIGH estavel), nao foi oscilacao do comparador */
+      }
+      if (!longFired && now - pressStart >= IR_LONGPRESS_MS) {
         longFired = true;
         clicks.reset();
         AppEvent evt = makeEvent(EVT_CRASH, 0, '-');
         xQueueSend(eventQueue, &evt, 0);
-        crashFlashUntil = millis() + CRASH_FLASH_MS;
+        crashFlashUntil = now + CRASH_FLASH_MS;
       }
       vTaskDelay(pdMS_TO_TICKS(10));
     }
+    xSemaphoreTake(buttonSemaphore, 0); /* descarta as bordas da oscilacao durante o gesto */
     if (longFired) continue;
 
     /* durante o pre-alerta, o clique curto e o "Estou bem": cancela na hora, sem esperar a
@@ -436,7 +441,7 @@ void TaskButton(void * /* pvParameters */) {
       queueAlertOutcome(action, pending);
       if (action == AlertAction::Dismiss) {
         confirmFeedbackUntil = millis() + 400; /* LED verde; a TaskHaptic toca a confirmacao */
-        Serial.println("[ALERTA] Cancelado pelo botao (\"Estou bem\").");
+        Serial.println("[ALERTA] Cancelado pelo sensor IR (\"Estou bem\").");
       }
       continue;
     }
@@ -458,14 +463,13 @@ void TaskStatusLed(void * /* pvParameters */) {
     Mode mode = appState.mode;
     xSemaphoreGive(stateMutex);
 
-    float thr = DIST_MIN_CM + s.potNormalized * (DIST_MAX_CM - DIST_MIN_CM);
     float r = 0, g = 0, b = 0;
 
     uint32_t preSince = preAlertSince;
     if (now < crashFlashUntil) {
       computeCrashFlash(r, g, b);
     } else if (preSince != 0) {
-      /* ambar piscando cada vez mais rapido: queda/batida, aperte o botao se estiver tudo bem */
+      /* ambar piscando cada vez mais rapido: queda/batida, passe a mao no sensor se estiver tudo bem */
       float p = constrain((now - preSince) / (float)PRE_ALERT_MS, 0.0f, 1.0f);
       uint32_t half = 300 - (uint32_t)(p * 220.0f);
       float on = ((now / half) % 2) ? 1.0f : 0.05f;
@@ -485,16 +489,12 @@ void TaskStatusLed(void * /* pvParameters */) {
       float p = 0.15f + 0.85f * (0.5f + 0.5f * sinf(now / 400.0f));
       r = 0.0f; g = 0.25f * p; b = p;
     } else if (mode == MODE_RADAR) {
-      computeRadar(s, thr, now, r, g, b);
+      computeRadar(s, ALERT_START_CM, now, r, g, b); /* mesma faixa da vibracao */
     } else {
       computeSelftest(now, r, g, b);
     }
 
     setRGB(r, g, b);
-
-    xSemaphoreTake(stateMutex, portMAX_DELAY);
-    appState.lastThr = thr;
-    xSemaphoreGive(stateMutex);
 
     vTaskDelay(pdMS_TO_TICKS(STATUS_PERIOD_MS));
   }
@@ -828,7 +828,7 @@ void TaskImu(void * /* pvParameters */) {
       PendingAlert pending = alertFsm.pending();
       xSemaphoreGive(stateMutex);
       if (opened) {
-        Serial.printf("[ALERTA] %s (%.2f g). Aperte o botao 1 vez em %d s se estiver tudo bem.\n",
+        Serial.printf("[ALERTA] %s (%.2f g). Passe a mao 1 vez no sensor em %d s se estiver tudo bem.\n",
                       evt == ImuEvent::Fall ? "Queda detectada" : "Batida detectada", peak, PRE_ALERT_MS / 1000);
       }
       queueAlertOutcome(action, pending);
@@ -882,24 +882,24 @@ void publishTelemetry() {
   xSemaphoreTake(stateMutex, portMAX_DELAY);
   SensorState s = sensorState;
   Mode mode = appState.mode;
-  float thr = appState.lastThr;
   float volL = appState.vibL;
   float volR = appState.vibR;
   xSemaphoreGive(stateMutex);
 
-  /* "near" = NEAR_MISS_CM: o painel desenha a faixa de quase colisao com o mesmo valor do firmware */
+  /* "thr" = ALERT_START_CM (distancia fixa em que o aviso comeca, sem potenciometro);
+     "near" = NEAR_MISS_CM: o painel desenha a faixa de quase colisao com o mesmo valor do firmware */
   char buf[220];
   snprintf(buf, sizeof(buf),
            "{\"t\":%lu,\"mode\":\"%s\","
            "\"distL\":%.1f,\"rawL\":%.1f,"
            "\"distR\":%.1f,\"rawR\":%.1f,"
            "\"vibL\":%.2f,\"vibR\":%.2f,"
-           "\"thr\":%.0f,\"pot\":%.2f,\"near\":%.0f}",
+           "\"thr\":%.0f,\"near\":%.0f}",
            (unsigned long)millis(), modeToString(mode),
            s.left.filteredCm, s.left.rawCm,
            s.right.filteredCm, s.right.rawCm,
            volL, volR,
-           thr, s.potNormalized, NEAR_MISS_CM);
+           ALERT_START_CM, NEAR_MISS_CM);
 
   publishLine(CH_TELEMETRY, buf);
 }
@@ -1096,6 +1096,10 @@ static void runSensorDiag() {
 
   printDiag("Esquerdo", PIN_TRIG_L, PIN_ECHO_L, l);
   printDiag("Direito", PIN_TRIG_R, PIN_ECHO_R, r);
+  /* sensor IR: estado do D0 e tensao do A0, para ajustar o alcance no trimpot do modulo */
+  Serial.printf("[DIAG] Sensor IR (D0 %u, A0 %u): D0 %s, A0 %d mV. Aproxime e afaste a mao e rode de novo para ver a mudanca.\n",
+                PIN_IR_D0, PIN_IR_A0, digitalRead(PIN_IR_D0) == LOW ? "DETECTANDO (algo perto)" : "livre",
+                (int)analogReadMilliVolts(PIN_IR_A0));
   char a[150], b[150], out[340];
   diagJson(a, sizeof(a), "L", PIN_TRIG_L, PIN_ECHO_L, l);
   diagJson(b, sizeof(b), "R", PIN_TRIG_R, PIN_ECHO_R, r);
@@ -1256,17 +1260,24 @@ bool onPanelCommand(const char *cmd, const char *json) {
     Serial.println("[APP] Painel pediu para localizar (vibracao forte por 4 s).");
     return true;
   }
-  /* testar um padrao da linguagem haptica: {"cmd":"haptic","pattern":"approach"} ou "vibrar approach" */
+  /* testar um padrao da linguagem haptica: {"cmd":"haptic","pattern":"approach"} ou "vibrar approach";
+     na Serial, "vibrar <padrao> esq" ou "vibrar <padrao> dir" toca so num motor (achar motor/fio com defeito) */
   if (strcmp(cmd, "haptic") == 0 || strncmp(cmd, "vibrar", 6) == 0) {
-    char name[16] = "";
+    char name[16] = "", sideArg[12] = "";
     if (json) netJsonField(json, "pattern", name, sizeof(name));
-    else if (cmd[6] == ' ') snprintf(name, sizeof(name), "%s", cmd + 7);
+    else if (cmd[6] == ' ') sscanf(cmd + 7, "%15s %11s", name, sideArg);
+    uint8_t sides = HAPTIC_BOTH;
+    if (!strcmp(sideArg, "esq") || !strcmp(sideArg, "esquerdo") || !strcmp(sideArg, "left")) sides = HAPTIC_LEFT;
+    else if (!strcmp(sideArg, "dir") || !strcmp(sideArg, "direito") || !strcmp(sideArg, "right")) sides = HAPTIC_RIGHT;
     HapticPattern p = patternByName(name);
     if (p == HapticPattern::None) {
-      Serial.println("[HAPTICA] Padroes: static, proximity, approach, prealert, heartbeat, confirm, locate");
+      Serial.println("[HAPTICA] Padroes: static, proximity, approach, prealert, heartbeat, confirm, locate"
+                     " (opcional: esq ou dir, ex.: vibrar localizar dir)");
     } else {
-      haptic(p);
-      Serial.printf("[HAPTICA] Tocando \"%s\".\n", name);
+      haptic(p, sides);
+      Serial.printf("[HAPTICA] Tocando \"%s\" %s (motor esquerdo GPIO %d, direito GPIO %d).\n", name,
+                    sides == HAPTIC_LEFT ? "so no ESQUERDO" : sides == HAPTIC_RIGHT ? "so no DIREITO" : "nos dois",
+                    PIN_MOTOR_L, PIN_MOTOR_R);
     }
     return true;
   }
@@ -1409,7 +1420,8 @@ void setup() {
   pinMode(PIN_ECHO_L, INPUT);
   pinMode(PIN_TRIG_R, OUTPUT);
   pinMode(PIN_ECHO_R, INPUT);
-  pinMode(PIN_BUTTON, INPUT_PULLUP);
+  pinMode(PIN_IR_D0, INPUT_PULLUP); /* o modulo ja tem pull-up; o interno segura o pino se o fio soltar */
+  pinMode(PIN_IR_A0, INPUT);        /* so para o diagnostico do alcance */
   pinMode(PIN_RGB_R, OUTPUT);
   pinMode(PIN_RGB_G, OUTPUT);
   pinMode(PIN_RGB_B, OUTPUT);
@@ -1433,17 +1445,21 @@ void setup() {
     while (true) delay(1000);
   }
 
-  /* segurar o botao ao ligar (2 s) abre o portal de Wi-Fi; o LED fica azul enquanto segura */
-  if (digitalRead(PIN_BUTTON) == LOW) {
+#if IR_BOOT_PORTAL
+  /* mao parada no sensor ao ligar (2 s) abre o portal de Wi-Fi; o LED fica azul enquanto ela fica */
+  if (digitalRead(PIN_IR_D0) == LOW) {
     setRGB(0, 0, 1);
     uint32_t start = millis();
-    while (digitalRead(PIN_BUTTON) == LOW && millis() - start < PORTAL_BUTTON_HOLD_MS) delay(10);
-    bootPortalRequested = millis() - start >= PORTAL_BUTTON_HOLD_MS;
-    while (digitalRead(PIN_BUTTON) == LOW) delay(10); /* espera soltar para nao virar troca de modo */
+    while (digitalRead(PIN_IR_D0) == LOW && millis() - start < PORTAL_HOLD_MS) delay(10);
+    bootPortalRequested = millis() - start >= PORTAL_HOLD_MS;
+    /* espera a mao sair para nao virar troca de modo, mas no maximo 3 s: sensor coberto nao trava o boot */
+    while (digitalRead(PIN_IR_D0) == LOW && millis() - start < PORTAL_HOLD_MS + 3000) delay(10);
     setRGB(0, 0, 0);
   }
+#endif
 
-  attachInterrupt(digitalPinToInterrupt(PIN_BUTTON), buttonISR, FALLING);
+  /* sensor coberto ao ligar nao gera borda: o primeiro gesto so conta depois que ele ficar livre */
+  attachInterrupt(digitalPinToInterrupt(PIN_IR_D0), buttonISR, FALLING);
 
   /* Core 1: leitura de sensores e atuacao (timing critico, longe do Wi-Fi) */
   xTaskCreatePinnedToCore(TaskSensors, "TaskSensors", 3072, NULL, 2, &sensorTaskHandle, 1);

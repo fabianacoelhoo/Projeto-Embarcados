@@ -33,7 +33,7 @@ BOOT = {"0", "2", "5", "12", "15"}
 W, H = 1760, 1330
 BX0, BX1 = 740, 1020
 Y0, DY = 250, 44
-COR = {"hc": "#2563eb", "pot": "#0891b2", "imu": "#7c3aed", "act": "#ea580c", "rgb": "#db2777",
+COR = {"hc": "#2563eb", "imu": "#7c3aed", "act": "#ea580c", "rgb": "#db2777",
        "gps": "#16a34a", "btn": "#475569", "pwr5": "#dc2626", "pwr3": "#f59e0b", "gnd": "#111827"}
 
 out = []
@@ -155,24 +155,24 @@ bloco(XL, 150, WL, 70, "Reservado: bateria (GPIO34, só entrada)",
       ["divisor de tensão da bateria — ainda não montado"], "#9ca3af", dash=True)
 fio("E", 34, (O, 196), CH, "#9ca3af", None, dash=True)
 
-bloco(XL, 240, WL, 92, "Potenciômetro WH148 (10 kΩ, rosca M7)",
-      ["limiar de detecção 20–200 cm", "extremos: 3V3 e GND · cursor no ADC1"], COR["pot"])
-fio("E", P["PIN_POT"], (O, 300), CH, COR["pot"], "cursor")
+bloco(XL, 240, WL, 70, "Sensor IR · saída A0 (diagnóstico)",
+      ["mesmo módulo do bloco à direita · ADC1, só entrada"], COR["btn"])
+fio("E", P["PIN_IR_A0"], (O, 286), CH, COR["btn"], "A0")
 
-bloco(XL, 352, WL, 128, "HC-SR04 direito",
+bloco(XL, 330, WL, 128, "HC-SR04 direito",
       ["VCC → 5V · GND → GND", "TRIG direto (3,3 V basta)",
        "ECHO 5 V → 1 kΩ → GPIO → 2 kΩ → GND"], COR["hc"])
-fio("E", P["PIN_ECHO_R"], (O, 424), CH, COR["hc"], "ECHO (divisor)")
-fio("E", P["PIN_TRIG_R"], (O, 456), CH, COR["hc"], "TRIG")
+fio("E", P["PIN_ECHO_R"], (O, 402), CH, COR["hc"], "ECHO (divisor)")
+fio("E", P["PIN_TRIG_R"], (O, 434), CH, COR["hc"], "TRIG")
 
-bloco(XL, 500, WL, 110, "MPU-6050 (GY-521) · I²C 400 kHz",
+bloco(XL, 478, WL, 110, "MPU-6050 (GY-521) · I²C 400 kHz",
       ["VCC → 3V3 · GND → GND · AD0 → GND (0x68)", "SDA/SCL em 26/27: 21/22 estão no LED RGB"],
       COR["imu"])
-fio("E", P["PIN_I2C_SDA"], (O, 564), CH, COR["imu"], "SDA")
-fio("E", P["PIN_I2C_SCL"], (O, 590), CH, COR["imu"], "SCL")
+fio("E", P["PIN_I2C_SDA"], (O, 542), CH, COR["imu"], "SDA")
+fio("E", P["PIN_I2C_SCL"], (O, 568), CH, COR["imu"], "SCL")
 
 for i, (lado_txt, pino, canal_ledc) in enumerate((("direito", "PIN_MOTOR_R", 2), ("esquerdo", "PIN_MOTOR_L", 0))):
-    y = 630 + i * 180
+    y = 608 + i * 180
     bloco(XL, y, WL, 160, f"Motor de vibração MV50 {lado_txt}",
           ["IN → GPIO (PWM 20 kHz, LEDC canal %d)" % canal_ledc,
            "VCC → 5V (VIN) · GND → GND comum",
@@ -202,13 +202,14 @@ bloco(XR, 448, WR, 128, "GPS NEO-6M (GY-GPS6MV2) · UART2",
 fio("D", P["PIN_GPS_TX"], (XR, 530), CH, COR["gps"], "RX do GPS")
 fio("D", P["PIN_GPS_RX"], (XR, 558), CH, COR["gps"], "TX do GPS")
 
-bloco(XR, 596, WR, 110, "Push-button 6×6 mm",
-      ["um terminal no GPIO, outro no GND", "pull-up interno · interrupção na descida",
-       "1 clique modo · 2 âncora · 3 portal · 1,5 s SOS"], COR["btn"])
-fio("D", P["PIN_BUTTON"], (XR, 662), CH, COR["btn"], "A")
+bloco(XR, 596, WR, 146, "Sensor IR MH-sensor-series (no lugar do botão)",
+      ["VCC → 3V3 (não 5V) · GND → GND", "D0 → GPIO4: LOW com a mão perto (interrupção)",
+       "A0 → GPIO35 (bloco à esquerda) · alcance no trimpot",
+       "gestos: 1 modo · 2 âncora · 3 portal · 3 s parada SOS"], COR["btn"])
+fio("D", P["PIN_IR_D0"], (XR, 662), CH, COR["btn"], "D0")
 
-bloco(XR, 760, WR, 160, "Alimentação e terra",
-      ["5V (VIN): HC-SR04 ×2 e MV50 ×2", "100 µF entre 5V e GND junto dos motores", "3V3: potenciômetro, GPS, MPU-6050",
+bloco(XR, 770, WR, 160, "Alimentação e terra",
+      ["5V (VIN): HC-SR04 ×2 e MV50 ×2", "100 µF entre 5V e GND junto dos motores", "3V3: GPS, MPU-6050, sensor IR",
        "GND comum a todos os módulos",
        "Hoje pelo USB-C; bateria 3,7 V + TP4056 +", "MT3608 (5 V) entra no 5V quando montada"],
       "#111827")
@@ -219,7 +220,7 @@ y5, y3, yg = pino_y("E", "5V"), pino_y("E", "3V3"), pino_y("D", "GND")
 linha([(BX0, y5), (BX0 - 30, y5), (BX0 - 30, y5 + 40)], COR["pwr5"])
 t(BX0 - 38, y5 + 56, "5V → HC-SR04 ×2, MV50 ×2", 11, COR["pwr5"], 600, "end")
 linha([(BX0, y3), (BX0 - 20, y3), (BX0 - 20, y3 - 80)], COR["pwr3"])
-t(BX0 - 28, y3 - 84, "3V3 → pot., GPS, MPU-6050", 11, COR["pwr3"], 600, "end")
+t(BX0 - 28, y3 - 84, "3V3 → GPS, MPU-6050, sensor IR", 11, COR["pwr3"], 600, "end")
 linha([(BX1, yg), (BX1 + 30, yg), (BX1 + 30, yg - 46)], COR["gnd"])
 t(BX1 + 38, yg - 50, "GND comum", 11, COR["gnd"], 600)
 
@@ -227,7 +228,7 @@ t(BX1 + 38, yg - 50, "GND comum", 11, COR["gnd"], 600)
 yl = H - 130
 out.append(f'<line x1="60" y1="{yl-20}" x2="{W-60}" y2="{yl-20}" stroke="#e5e7eb" stroke-width="1.5"/>')
 leg = [(COR["hc"], "HC-SR04 (5 V; ECHO com divisor 1k/2k → 3,3 V)"), (COR["act"], "Motores de vibração MV50 (PWM)"),
-       (COR["pot"], "Potenciômetro (ADC1)"), (COR["rgb"], "LED RGB"), (COR["btn"], "Botão (interrupção)"),
+       (COR["rgb"], "LED RGB"), (COR["btn"], "Sensor IR (D0 interrupção · A0 ADC1)"),
        (COR["imu"], "MPU-6050 (I²C)"), (COR["gps"], "GPS (UART2)"), ("#9ca3af", "Reservado")]
 for i, (c, s) in enumerate(leg):
     x = 60 + (i % 4) * 410

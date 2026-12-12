@@ -17,7 +17,7 @@ O mesmo JSON (uma mensagem por linha) segue por dois canais ao mesmo tempo:
 
 | Canal | Frequência | Exemplo |
 |---|---|---|
-| `telemetry` | 5×/s | `{"t":5230,"mode":"RADAR","distL":87.2,"rawL":88.0,"distR":-1.0,"rawR":-1.0,"vibL":0.40,"vibR":0.00,"thr":120,"pot":0.55,"near":25}` |
+| `telemetry` | 5×/s | `{"t":5230,"mode":"RADAR","distL":87.2,"rawL":88.0,"distR":-1.0,"rawR":-1.0,"vibL":0.40,"vibR":0.00,"thr":120,"near":25}` |
 | `events` | na hora | ver [Ocorrências](#ocorrências) |
 | `location` | 1×/s, só com fix | `{"lat":-8.059280,"lon":-34.872030,"acc":6.5,"hdop":1.30,"sats":8,"speed":0.12,"t":6000}` |
 | `imu` | 5×/s | `{"ax":0.02,"ay":-0.01,"az":0.99,"gx":0.3,"gy":-0.2,"gz":0.1,"gMax":1.01,"tilt":4,"t":5230}` |
@@ -27,7 +27,7 @@ O mesmo JSON (uma mensagem por linha) segue por dois canais ao mesmo tempo:
 | `calib` | 1×/s durante a calibração e no fim | `{"calib":"running","elapsed":12,"duration":30,"steps":21}` · `{"calib":"done","type":"calibration_result","ok":true,...}` |
 | `wifi` | sem GPS por 15 s (depois a cada 30 s) ou com `wifi_scan` | `{"type":"wifi_fingerprint","aps":[{"bssid":"EC:08:6B:12:34:56","rssi":-58,"ssid":"Casa"}],"t":...}` |
 
-Campos da telemetria: `mode` (`RADAR` ou `SELFTEST`), `distL`/`distR` (cm filtrado; -1 = nada), `rawL`/`rawR` (cm bruto), `vibL`/`vibR` (intensidade 0..1 de cada motor de vibração), `thr` (limiar do potenciômetro, cm), `pot` (0..1), `near` (distância crítica do TTC, cm).
+Campos da telemetria: `mode` (`RADAR` ou `SELFTEST`), `distL`/`distR` (cm filtrado; -1 = nada), `rawL`/`rawR` (cm bruto), `vibL`/`vibR` (intensidade 0..1 de cada motor de vibração), `thr` (distância em que o aviso começa, cm: `ALERT_START_CM`, fixa desde o firmware 2.1), `near` (distância crítica do TTC, cm).
 
 ## Comandos (servidor → placa)
 
@@ -56,16 +56,16 @@ A placa manda no canal `events`; o servidor guarda no SQLite com uma gravidade e
 | Código | Origem | Gravidade | Exemplo / quando |
 |---|---|---|---|
 | `NEAR_MISS` | placa | warning | `{"event":"NEAR_MISS","side":"L","value":62.0,"reason":"ttc","ttc":0.8,"v":78,"t":6110}`: impacto em ≤ 1,5 s ou < 25 cm |
-| `CRASH` | placa | critical | `{"event":"CRASH","t":9020}`: botão segurado 1,5 s (pedido de ajuda) |
+| `CRASH` | placa | critical | `{"event":"CRASH","t":9020}`: mão parada no sensor IR por 3 s (pedido de ajuda) |
 | `SOS` | placa (versões antigas) | critical | mesmo significado de `CRASH` |
 | `FALL` | placa | critical | `{"event":"FALL","value":3.52,"unit":"g","tilt":80,"t":7420}`: queda confirmada (passou o pré-alerta de 5 s) |
 | `IMPACT` | placa | serious | `{"event":"IMPACT","value":4.10,"unit":"g","t":9050}`: batida confirmada |
-| `DISMISSED` | placa | info | `{"event":"DISMISSED","cause":"FALL","value":3.52,"unit":"g","t":7420}`: "Estou bem" (1 clique no pré-alerta) |
-| `ANCHOR_TOGGLE` | placa | — | `{"event":"ANCHOR_TOGGLE","type":"quick_anchor_toggle","lat":...,"lng":...,"t":...}`: 2 cliques; o servidor transforma em `ANCHOR_CREATED`, `ANCHOR_REMOVED` ou `ANCHOR_FAILED` |
+| `DISMISSED` | placa | info | `{"event":"DISMISSED","cause":"FALL","value":3.52,"unit":"g","t":7420}`: "Estou bem" (1 gesto no pré-alerta) |
+| `ANCHOR_TOGGLE` | placa | — | `{"event":"ANCHOR_TOGGLE","type":"quick_anchor_toggle","lat":...,"lng":...,"t":...}`: 2 gestos no sensor IR; o servidor transforma em `ANCHOR_CREATED`, `ANCHOR_REMOVED` ou `ANCHOR_FAILED` |
 | `ANCHOR_CREATED` | servidor | info | âncora rápida criada (zona segura de 100 m por 4 h) |
-| `ANCHOR_REMOVED` | servidor | info | âncora desligada (2 cliques de novo ou painel) |
+| `ANCHOR_REMOVED` | servidor | info | âncora desligada (2 gestos de novo ou painel) |
 | `ANCHOR_EXPIRED` | servidor | info | âncora venceu |
-| `ANCHOR_FAILED` | servidor | warning | 2 cliques sem nenhuma posição conhecida |
+| `ANCHOR_FAILED` | servidor | warning | 2 gestos sem nenhuma posição conhecida |
 | `GEOFENCE_EXIT` | servidor | serious | saiu de todas as zonas seguras (ignorado dentro de um local conhecido pelo Wi-Fi) |
 | `GEOFENCE_ENTER` | servidor | info | voltou para uma zona segura |
 | `LOW_BATTERY` | servidor | warning | bateria abaixo de 20 % (quando a placa medir a bateria) |

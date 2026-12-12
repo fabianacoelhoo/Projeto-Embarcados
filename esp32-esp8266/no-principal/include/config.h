@@ -6,7 +6,7 @@
 /*=====================================================*/
 
 /* ----- Rede / MQTT (codigo em src/net.cpp) -----
- * O Wi-Fi e configurado pelo proprio EchoMap: sem rede salva (ou segurando o botao ao ligar),
+ * O Wi-Fi e configurado pelo proprio EchoMap: sem rede salva (ou com 3 gestos no sensor IR),
  * a placa abre a rede "EchoMap-XXXX" e uma pagina de configuracao (192.168.4.1). O que for salvo
  * ali fica na flash e vale mais que o secrets.h, que so serve de padrao na gravacao.
  * Sem rede, a placa continua funcionando e mandando tudo pela Serial. */
@@ -33,7 +33,7 @@
 #define MQTT_BROKER_IP "auto" /* "auto" = acha o PC do dashboard sozinho; ou um IP fixo (se ele parar de responder e o painel se anunciar em outro IP, a placa passa para "auto" sozinha) */
 #endif
 
-#define FW_VERSION "2.0.0"
+#define FW_VERSION "2.1.0" /* 2.1: sem potenciometro (LED e vibracao usam ALERT_START_CM) e sensor IR no lugar do botao */
 #define DEVICE_ID "node1" /* ID padrao no painel (pode ser trocado no portal) */
 #define MQTT_BROKER_PORT 1883
 #define MQTT_TOPIC_PREFIX "echomap" /* topicos: echomap/<id>/telemetry, events, location, imu, status, pong, cmd */
@@ -47,8 +47,8 @@
 #define PORTAL_PASSWORD "echomap123"     /* senha da rede EchoMap-<id> (minimo 8 caracteres; o painel mostra) */
 #define PORTAL_TIMEOUT_MS 300000         /* fecha sozinho apos 5 min sem uso (se ja houver rede salva) */
 #define NET_PORTAL_AFTER_FAIL_MS 15000   /* Wi-Fi sem conectar por 15 s: abre o portal sozinho (a Serial segue ativa) */
-#define PORTAL_BUTTON_HOLD_MS 2000       /* segurar o botao ao ligar por 2 s tambem abre o portal */
-/* 3 cliques (cada um ate CLICK_GAP_MS depois do anterior) abrem o portal: ver "Gestos do botao" */
+#define PORTAL_HOLD_MS 2000              /* com IR_BOOT_PORTAL 1: mao parada no sensor ao ligar por 2 s abre o portal */
+/* 3 gestos (cada um ate CLICK_GAP_MS depois do anterior) abrem o portal: ver "Gestos do sensor IR" */
 #define NET_TEST_TIMEOUT_MS 20000        /* rede nova: tempo maximo do teste antes de voltar para a anterior */
 #define LOCATE_MS 4000                   /* "localizar" pelo painel: duracao da vibracao forte e alternada */
 
@@ -69,13 +69,21 @@
 #define PIN_TRIG_R 25
 #define PIN_ECHO_R 33 /* via divisor de tensao: ECHO -> 1k -> GPIO33 -> 2k -> GND */
 
-/* ----- Potenciometro (calibracao) ----- */
-#define PIN_POT 35
-
-/* ----- Botao (troca de modo / CRASH manual) ----- */
-#define PIN_BUTTON 4
-#define BUTTON_DEBOUNCE_MS 50
-#define BUTTON_LONGPRESS_MS 1500
+/* ----- Sensor IR de aproximacao (MH-sensor-series), no lugar do botao -----
+ * D0  -> GPIO4: saida digital do comparador do modulo; vai a LOW quando algo chega perto
+ *        (o trimpot azul do modulo regula o alcance: deixe em ~3-5 cm).
+ * A0  -> GPIO35 (ADC1, so entrada): nivel analogico, so para ajustar o alcance ("sensores" na Serial).
+ * VCC -> 3V3 (no 5V o D0 sai com 5 V e o GPIO nao aguenta) · GND -> GND comum.
+ * Um "gesto" = aproximar e afastar a mao, que faz o papel do clique do botao. */
+#define PIN_IR_D0 4
+#define PIN_IR_A0 35
+#define IR_DEBOUNCE_MS 50
+#define IR_RELEASE_MS 80     /* a mao so "saiu" depois de D0 ficar em HIGH por isso: o comparador do modulo
+                                oscila na borda do alcance, e cada oscilacao viraria um gesto a mais */
+#define IR_LONGPRESS_MS 3000 /* mao parada na frente do sensor: SOS (CRASH). 3 s, e nao 1,5 s como no botao,
+                                para uma passagem do braco ou da alca nao virar pedido de ajuda */
+#define IR_BOOT_PORTAL 0     /* 1 = mao parada no sensor ao ligar (PORTAL_HOLD_MS) abre o portal.
+                                0 = desligado: sensor coberto no boot (bolso, mesa) nao abre o portal nem trava o boot */
 
 /* ----- LED RGB (status) ----- */
 #define PIN_RGB_R 21
@@ -99,7 +107,9 @@
 #define CFG_NAMESPACE "echomap_cfg" /* NVS das configuracoes do usuario (calibracao) */
 
 /* Distancias pensadas para pessoas andando na rua: alguem passando a ~1,2 m ja
- * entra no alcance (vibracao fraca) e a intensidade sobe ate o maximo a 30 cm. */
+ * entra no alcance (vibracao fraca) e a intensidade sobe ate o maximo a 30 cm.
+ * Sem potenciometro (firmware 2.1): ALERT_START_CM e a distancia de aviso de tudo, vibracao
+ * e LED RGB, e vai na telemetria como "thr". Para mudar, altere aqui e grave de novo. */
 #define ALERT_START_CM 120.0f  /* comeca a vibrar, na intensidade minima */
 #define ALERT_FULL_CM 30.0f    /* daqui para perto: intensidade maxima */
 #define ALERT_HYST_CM 10.0f    /* so desliga ao passar de START + HYST (evita liga/desliga na borda) */
@@ -153,9 +163,6 @@
 #define HARD_IMPACT_G 5.0f       /* queda nao confirmada com pancada >= isso ainda gera IMPACT */
 #define TILT_FILTER_ALPHA 0.05f  /* filtro da inclinacao (0..1, menor = mais suave; ~0,1 s a 200 Hz) */
 
-/* ----- Calibracao / limiares ----- */
-#define DIST_MIN_CM 20.0f
-#define DIST_MAX_CM 200.0f
 /* ----- Quase colisao por tempo ate o impacto (TTC, include/ttc_detector.h) -----
  * Ocorrencia NEAR_MISS so quando e critico: TTC <= TTC_CRITICAL_S a ate TTC_MAX_DIST_CM, ou
  * leitura <= TTC_CLOSE_CM em TTC_CLOSE_SAMPLES leituras seguidas. Parede ou pessoa parada ao lado
@@ -210,9 +217,9 @@
 #define CAL_MAX_ECHO_JUMP_CM 20.0f  /* salto maior entre leituras e outro objeto, nao ruido */
 #define CAL_PROGRESS_MS 1000        /* progresso para o painel a cada 1 s */
 
-/* ----- Gestos do botao (include/click_classifier.h) -----
- * 1 clique = troca o modo (depois de CLICK_GAP_MS sem outro clique) | 2 cliques = ancora rapida
- * 3 cliques = portal de Wi-Fi | clique longo = SOS (CRASH) | no pre-alerta, 1 clique = "Estou bem" (na hora) */
+/* ----- Gestos do sensor IR (include/click_classifier.h) -----
+ * 1 gesto = troca o modo (depois de CLICK_GAP_MS sem outro) | 2 gestos = ancora rapida
+ * 3 gestos = portal de Wi-Fi | mao parada IR_LONGPRESS_MS = SOS (CRASH) | no pre-alerta, 1 gesto = "Estou bem" (na hora) */
 #define CLICK_GAP_MS 450
 
 /* ----- Assinatura de Wi-Fi quando o GPS nao pega (include/wifi_fingerprint.h) -----

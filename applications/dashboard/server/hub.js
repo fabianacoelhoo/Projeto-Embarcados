@@ -51,7 +51,7 @@ const normalizers = {
     distL: dist(p.distL), rawL: dist(p.rawL),
     distR: dist(p.distR), rawR: dist(p.rawR),
     vibL: num(p.vibL), vibR: num(p.vibR),
-    thr: num(p.thr), pot: num(p.pot),
+    thr: num(p.thr), /* ALERT_START_CM do firmware: distancia em que o aviso comeca */
     near: num(p.near), /* NEAR_MISS_CM do firmware: o painel usa esse valor quando vier */
     deviceT: num(p.t),
   }),

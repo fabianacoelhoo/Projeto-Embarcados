@@ -42,7 +42,7 @@ async function serve(authOpts = {}, dbFile = path.join(dir, `${Math.random().toS
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const req = (method, p, { body, from = '127.0.0.2', cookie, ua } = {}) => new Promise((resolve, reject) => {
     const data = body ? JSON.stringify(body) : null;
-    const r = http.request({ host: '127.0.0.1', port: server.address().port, method, path: p, localAddress: from,
+    const r = http.request({ host: '127.0.0.1', port: server.address().port, method, path: p, localAddress: from, agent: false, /* sem reaproveitar o socket: no Windows, reusar a conexão depois de um 401 dá ECONNRESET */
       headers: { ...(data ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(ua ? { 'User-Agent': ua } : {}) } }, (res) => {
       let text = '';
       res.on('data', (c) => { text += c; });

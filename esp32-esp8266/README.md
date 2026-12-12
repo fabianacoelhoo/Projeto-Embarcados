@@ -17,7 +17,7 @@ no-principal/
   include/power_manager.h economia de energia guiada pelo MPU (lógica pura, testável no PC)
   include/haptic_engine.h linguagem háptica: padrões -> motores de vibração (lógica pura, testável no PC)
   include/calibration.h   calibração assistida: Welford, passos e ruído do eco (lógica pura, testável no PC)
-  include/click_classifier.h  gestos do botão: 1, 2 e 3 cliques (lógica pura, testável no PC)
+  include/click_classifier.h  gestos do sensor IR: 1, 2 e 3 gestos (lógica pura, testável no PC)
   include/wifi_fingerprint.h  assinatura de Wi-Fi quando o GPS não pega (lógica pura, testável no PC)
   src/main.cpp            tasks FreeRTOS, sensores, atuadores e comunicação
   src/net.cpp             Wi-Fi, MQTT, portal, descoberta do servidor e comandos
@@ -39,8 +39,7 @@ Ligações completas em [`schematics/`](../schematics/).
 |---|---|
 | HC-SR04 esquerdo | TRIG 18 · ECHO 19 (divisor 1 kΩ / 2 kΩ) · VCC no VIN (5 V) |
 | HC-SR04 direito | TRIG 25 · ECHO 33 (divisor 1 kΩ / 2 kΩ) · VCC no VIN (5 V) |
-| Potenciômetro (limiar de alerta) | 35 |
-| Botão | 4 (pull-up interno) |
+| Sensor IR MH-sensor-series (no lugar do botão) | D0 → 4 (pull-up, interrupção) · A0 → 35 (ADC1, só diagnóstico) · VCC no **3V3** |
 | LED RGB catodo comum | R 21 · G 22 · B 23 |
 | Módulo de vibração MV50 esquerdo / direito (pino IN) | 13 / 14 (LEDC canais 0 e 2, PWM de 20 kHz) · VCC no 5V |
 | GPS NEO-6M (GY-GPS6MV2) | TX do GPS → 16 (RX2) · RX do GPS → 17 (TX2) · VCC 3V3 |
@@ -55,12 +54,12 @@ O I²C usa 26/27 porque os pinos padrão (21/22) já estão com o LED RGB. Para 
 | `TaskSensors` | 1 | 2 | 60 ms | lê os dois HC-SR04 em sequência (30 ms entre eles, contra eco cruzado), filtra (EMA), calcula o TTC de cada lado e gera `NEAR_MISS` só no crítico |
 | `TaskStatusLed` | 1 | 1 | 20 ms | cor e pulsação do RGB conforme o modo |
 | `TaskHaptic` | 1 | 1 | 10 ms | sequenciador da linguagem háptica: padrões pedidos por fila + fundo de cada lado (obstáculo parado/aproximando), escritos no PWM dos dois motores |
-| `TaskButton` | 0 | 2 | interrupção (+ 20 ms) | gestos: 1 clique troca o modo, 2 cliques = âncora rápida, 3 cliques = portal, clique longo (1,5 s) = `CRASH`; no pré-alerta, 1 clique = "Estou bem" na hora |
+| `TaskButton` | 0 | 2 | interrupção (+ 20 ms) | gestos no sensor IR: 1 troca o modo, 2 = âncora rápida, 3 = portal, mão parada 3 s (`IR_LONGPRESS_MS`) = `CRASH`; no pré-alerta, 1 gesto = "Estou bem" na hora |
 | `TaskImu` | 0 | 3 | 5 ms | lê o MPU a 200 Hz, detecta queda e batida, abre o pré-alerta de 5 s e calcula a inclinação |
 | `TaskGps` | 0 | 1 | 20 ms | lê as sentenças NMEA do NEO-6M (TinyGPSPlus) |
 | `TaskComms` | 0 | 1 | 20 ms | rede (Wi-Fi, MQTT, portal), comandos e alertas a cada 20 ms; telemetria e IMU a cada 200 ms, posição 1×/s, status a cada 5 s |
 
-Sincronização: mutex do estado compartilhado, fila de eventos e semáforo binário do botão (liberado pela ISR). A `TaskImu` fica no núcleo 0 para não interromper o `pulseIn()` dos ultrassônicos no núcleo 1.
+Sincronização: mutex do estado compartilhado, fila de eventos e semáforo binário do sensor IR (liberado pela ISR do D0). A `TaskImu` fica no núcleo 0 para não interromper o `pulseIn()` dos ultrassônicos no núcleo 1.
 
 ### Queda, impacto e equilíbrio (MPU-6050)
 
@@ -90,10 +89,10 @@ Queda ou batida confirmada pelo detector **não vai direto ao painel**: abre um 
 | Estado | O que acontece |
 |---|---|
 | `PRE_ALERT` | LED âmbar piscando cada vez mais rápido e pulsos de vibração nos dois lados que aceleram (1 a cada 800 ms até 1 a cada 250 ms). A Serial avisa `[ALERTA] Queda detectada...` |
-| `CANCELLED_BY_USER` | **1 clique curto** no botão dentro dos 5 s: o aviso para, LED verde + dois toques curtos de vibração, e o painel recebe `DISMISSED` (gravidade "info", sem alarme), com a causa (`FALL` ou `IMPACT`) |
-| `CONFIRMED_ALERT` | sem clique em 5 s: o `FALL`/`IMPACT` sai normalmente, com o horário do primeiro evento |
+| `CANCELLED_BY_USER` | **1 gesto** no sensor IR dentro dos 5 s: o aviso para, LED verde + dois toques curtos de vibração, e o painel recebe `DISMISSED` (gravidade "info", sem alarme), com a causa (`FALL` ou `IMPACT`) |
+| `CONFIRMED_ALERT` | sem gesto em 5 s: o `FALL`/`IMPACT` sai normalmente, com o horário do primeiro evento |
 
-- Durante o pré-alerta o clique curto **só cancela**, na hora (sem esperar a janela dos 2/3 cliques): não troca o modo nem conta para os gestos. O clique longo continua mandando `CRASH` na hora.
+- Durante o pré-alerta o gesto **só cancela**, na hora (sem esperar a janela dos 2/3 gestos): não troca o modo nem conta para os outros gestos. A mão parada por 3 s continua mandando `CRASH` na hora.
 - Várias pancadas durante os 5 s viram **um** alerta: a causa sobe para a mais grave (queda > batida), fica o maior pico e o prazo não é estendido.
 - Se o MPU parar de responder no meio do pré-alerta, o alerta sai mesmo assim no fim dos 5 s.
 - Lógica em `include/alert_fsm.h` (`IDLE → PRE_ALERT → CONFIRMED_ALERT | CANCELLED_BY_USER`).
@@ -104,7 +103,7 @@ Queda ou batida confirmada pelo detector **não vai direto ao painel**: abre um 
 
 | Estado | Quando | O que muda |
 |---|---|---|
-| `ACTIVE` | qualquer movimento: \|g − 1\| > 0,06 g, desvio padrão recente de g > 0,03 g (balanço contínuo) ou giro > 12 °/s; ou um clique no botão | ultrassônicos no ritmo normal (~10 leituras/s), Wi-Fi sem modem-sleep (`NET_LOW_LATENCY`) |
+| `ACTIVE` | qualquer movimento: \|g − 1\| > 0,06 g, desvio padrão recente de g > 0,03 g (balanço contínuo) ou giro > 12 °/s; ou um gesto no sensor IR | ultrassônicos no ritmo normal (~10 leituras/s), Wi-Fi sem modem-sleep (`NET_LOW_LATENCY`) |
 | `IDLE_SAVING` | parado por 120 s (`POWER_IDLE_AFTER_MS`) | ultrassônicos a 1 leitura/s (`SENSOR_IDLE_PERIOD_MS`), Wi-Fi em modem-sleep (`WiFi.setSleep(true)` = `WIFI_PS_MIN_MODEM`; o MQTT continua conectado), status com `"pwr":"idle"` |
 
 Acordar é imediato: a primeira amostra com movimento (5 ms) acorda, e a `TaskSensors` sai da espera de 1 s por notificação, sem esperar o ciclo. O MPU-6050 não tem o pino INT ligado no esquema, então a detecção é por leitura (a `TaskImu` já roda a 200 Hz). A Serial mostra `[ENERGIA] ...` em cada troca.
@@ -172,28 +171,38 @@ A `TaskGps` decodifica o NMEA. Uma vez por segundo, se houver posição válida 
 - `Nenhum dado do módulo`: confira a fiação do TX do GPS → GPIO 16;
 - `Sem posição ainda`: o GPS precisa de céu aberto, e o primeiro fix pode levar alguns minutos.
 
-### Gestos do botão (firmware 1.8)
+### Gestos do sensor IR (firmware 2.1; eram os cliques do botão desde o 1.8)
 
 | Gesto | O que faz |
 |---|---|
-| 1 clique | alterna radar ↔ autoteste (sai 0,45 s depois, para não confundir com 2 ou 3 cliques) |
-| 2 cliques | **âncora rápida**: confirmação curta no corpo e `{"event":"ANCHOR_TOGGLE","type":"quick_anchor_toggle","lat":...,"lng":...}` (sem GPS, vai sem posição e o servidor usa a última). Se já houver âncora, o servidor desliga |
-| 3 cliques | abre o portal de Wi-Fi (no terceiro clique) |
-| segurar 1,5 s | SOS (`CRASH`), na hora |
-| 1 clique no pré-alerta | "Estou bem" (cancela queda/batida), na hora |
+| 1 gesto | alterna radar ↔ autoteste (sai 0,45 s depois, para não confundir com 2 ou 3 gestos) |
+| 2 gestos | **âncora rápida**: confirmação curta no corpo e `{"event":"ANCHOR_TOGGLE","type":"quick_anchor_toggle","lat":...,"lng":...}` (sem GPS, vai sem posição e o servidor usa a última). Se já houver âncora, o servidor desliga |
+| 3 gestos | abre o portal de Wi-Fi (no terceiro gesto) |
+| mão parada 3 s | SOS (`CRASH`), na hora (`IR_LONGPRESS_MS`; o botão usava 1,5 s) |
+| 1 gesto no pré-alerta | "Estou bem" (cancela queda/batida), na hora |
 
-Cada clique precisa vir até 0,45 s depois do anterior (`CLICK_GAP_MS`). Lógica em `include/click_classifier.h`.
+Um **gesto** é aproximar e afastar a mão do sensor (o D0 vai a LOW e volta). Cada gesto precisa vir até 0,45 s depois do anterior (`CLICK_GAP_MS`). Lógica em `include/click_classifier.h`, a mesma do botão.
 
-### Modos (1 clique no botão alterna entre os dois)
+**Sensor IR (MH-sensor-series):** `VCC` no 3V3, `GND` no GND, `D0` no GPIO 4 e `A0` no GPIO 35.
+- Ajuste o alcance no trimpot azul do módulo para uns 3–5 cm. Com alcance maior, o braço ou a alça passando viram gesto.
+- Na borda do alcance, o comparador do módulo oscila. Por isso a mão só conta como "saiu" depois de o D0 ficar 80 ms em HIGH (`IR_RELEASE_MS`): sem isso, uma passada podia virar 2 ou 3 gestos (âncora ou portal sem querer).
+- O LED do módulo acende quando ele detecta algo.
+- `sensores` na Serial mostra o estado do D0 e a tensão do A0, para conferir o ajuste.
+- Ao ligar, a mão no sensor **não** abre mais o portal (`IR_BOOT_PORTAL 0`): um sensor coberto no bolso ou na mesa abriria o portal sem querer. Com `IR_BOOT_PORTAL 1` volta a abrir, e o boot nunca fica preso esperando a mão sair.
+- Cuidados: sol direto atrapalha sensores infravermelhos (podem disparar sozinhos ou parar de ver a mão), e tecido sobre o sensor conta como mão parada. Deixe a frente do sensor livre e fora do sol direto.
 
-| Modo | RGB | Potenciômetro |
-|---|---|---|
-| RADAR | verde → amarelo → vermelho conforme a proximidade | limiar de detecção (20–200 cm) |
-| SELFTEST | cicla R, G, B e branco | — |
+### Modos (1 gesto no sensor IR alterna entre os dois)
+
+| Modo | RGB |
+|---|---|
+| RADAR | verde → amarelo → vermelho conforme a proximidade, dentro de `ALERT_START_CM` (120 cm) |
+| SELFTEST | cicla R, G, B e branco |
+
+Sem potenciômetro (firmware 2.1): a distância de aviso é fixa em `ALERT_START_CM` (120 cm) no `config.h`, a mesma para a vibração e para o LED. Para mudar, altere o valor e grave o firmware de novo. A telemetria manda esse valor em `thr`.
 
 Cada lado avisa só pelo seu sensor, com a linguagem háptica abaixo: obstáculo **parado** (parede, pessoa ao lado) dá um pulso curto e suave a cada 0,76 s; algo **se aproximando** dá pulsos que aceleram e ficam mais fortes de 120 cm até 30 cm; aproximação **crítica** (TTC) dá a dupla rápida.
 
-Durante o pré-alerta, 1 clique curto é o "Estou bem" (ver acima), não troca de modo.
+Durante o pré-alerta, 1 gesto é o "Estou bem" (ver acima), não troca de modo.
 
 ### Quase colisão por tempo até o impacto (TTC, firmware 1.5)
 
@@ -216,7 +225,7 @@ Todos os valores ficam no `config.h` (`TTC_*`). A telemetria manda `near` = 25 c
 ### Saída (JSON, uma linha por mensagem)
 
 ```json
-{"t":5230,"mode":"RADAR","distL":87.2,"rawL":88.0,"distR":-1.0,"rawR":-1.0,"vibL":0.40,"vibR":0.00,"thr":120,"pot":0.55,"near":25}
+{"t":5230,"mode":"RADAR","distL":87.2,"rawL":88.0,"distR":-1.0,"rawR":-1.0,"vibL":0.40,"vibR":0.00,"thr":120,"near":25}
 {"fw":"1.1.0","up":5,"heap":201344,"rssi":-61,"t":5000}
 {"ax":0.02,"ay":-0.01,"az":0.99,"gx":0.3,"gy":-0.2,"gz":0.1,"gMax":1.01,"tilt":4,"t":5230}
 {"lat":-8.059280,"lon":-34.872030,"acc":6.5,"hdop":1.30,"sats":8,"speed":0.12,"t":6000}
@@ -259,13 +268,13 @@ O resultado sai na Serial (linhas `[DIAG]`) e em `echomap/<id>/diag`, e o painel
 
 **Teste antes de salvar:** a rede nova só vai para a flash (NVS) se conectar em até 20 s (`NET_TEST_TIMEOUT_MS`). Se falhar, a placa volta para a rede anterior e guarda o motivo, lido do evento de desconexão do Wi-Fi: senha incorreta, rede não encontrada (fora do alcance ou 5 GHz), sem resposta. O motivo aparece na Serial, no portal e no painel (`werr`/`wtest` no status). Durante o teste o LED pisca em ciano.
 
-**Portal:** abre com 3 cliques rápidos no botão (cada um até `CLICK_GAP_MS` depois do anterior; o modo não muda), segurando o botão por 2 s ao ligar, pelo painel, pela Serial, sozinho quando não há rede salva ou depois de 15 s sem conectar. LED azul pulsando. Fecha 30 s depois de uma rede nova dar certo, ou após 5 min sem uso.
+**Portal:** abre com 3 gestos rápidos no sensor IR (cada um até `CLICK_GAP_MS` depois do anterior; o modo não muda), pelo painel, pela Serial, sozinho quando não há rede salva ou depois de 15 s sem conectar. LED azul pulsando. Fecha 30 s depois de uma rede nova dar certo, ou após 5 min sem uso.
 
 **Servidor automático:** com servidor `auto` (padrão), a placa ouve o anúncio UDP que o dashboard manda na porta 47801 e usa o IP de quem anunciou. O último servidor achado fica salvo, então no próximo boot ela conecta direto; se ele não responder duas vezes, procura de novo. **Firmware 1.4:** com servidor fixo (um IP no `secrets.h` ou salvo antes), se o broker falhar 3 vezes e o painel se anunciar em outro IP, a placa passa para `auto` sozinha e grava isso na NVS. O `status` traz `mq` (`true` quando o MQTT está conectado), e o painel usa isso para mostrar quando a placa está no Wi-Fi mas não alcança o servidor.
 
 **Latência:** `NET_LOW_LATENCY 1` desliga o modem-sleep do Wi-Fi (respostas em milissegundos em vez de 100–300 ms, com ~80 mA a mais); o socket MQTT não usa Nagle; a TaskComms atende rede, comandos e alertas a cada 20 ms. O servidor mede a ida e volta com ping a cada 5 s e mostra na tela Dispositivo.
 
-**Comandos do painel** (`echomap/<id>/cmd`, ou JSON pela Serial): `ping` (latência), `locate` (padrão "localizar" por 4 s), `haptic` (`{"pattern":"approach"}`: toca um padrão da linguagem háptica), `calibrate_start` (`{"duration_s":30}`), `calibrate_stop`, `calibrate_reset`, `wifi_scan` (varredura de Wi-Fi agora), `portal` (abre o portal), `wifi` (testa e salva uma rede), `server` (`{"host":"auto"}` ou um IP: onde procurar o servidor), `diag` (teste dos ultrassônicos) e `forget` (esquece a rede). Na Serial também: `vibrar <padrão>`, `calibrar` / `calibrar parar` / `calibrar padrao` e `escanear`.
+**Comandos do painel** (`echomap/<id>/cmd`, ou JSON pela Serial): `ping` (latência), `locate` (padrão "localizar" por 4 s), `haptic` (`{"pattern":"approach"}`: toca um padrão da linguagem háptica), `calibrate_start` (`{"duration_s":30}`), `calibrate_stop`, `calibrate_reset`, `wifi_scan` (varredura de Wi-Fi agora), `portal` (abre o portal), `wifi` (testa e salva uma rede), `server` (`{"host":"auto"}` ou um IP: onde procurar o servidor), `diag` (teste dos ultrassônicos) e `forget` (esquece a rede). Na Serial também: `vibrar <padrão>` (com `esq` ou `dir` no fim, toca só num motor: `vibrar localizar dir`), `calibrar` / `calibrar parar` / `calibrar padrao` e `escanear`.
 
 O `include/secrets.h` (fora do git, modelo em `include/secrets.example.h`) é opcional: serve só como padrão gravado no firmware. O que for salvo pelo painel, pelo portal ou pela Serial tem prioridade:
 
@@ -286,7 +295,7 @@ O `include/secrets.h` (fora do git, modelo em `include/secrets.example.h`) é op
 | `echomap/node1/telemetry` | distâncias, intensidade de cada motor (`vibL`/`vibR`), modo e limiar (5×/s) |
 | `echomap/node1/imu` | aceleração, giro, pico e inclinação (5×/s) |
 | `echomap/node1/location` | posição do GPS (1×/s, só com fix) |
-| `echomap/node1/events` | `NEAR_MISS`, `CRASH`, `FALL`, `IMPACT`, `DISMISSED`, `ANCHOR_TOGGLE` (2 cliques) |
+| `echomap/node1/events` | `NEAR_MISS`, `CRASH`, `FALL`, `IMPACT`, `DISMISSED`, `ANCHOR_TOGGLE` (2 gestos) |
 | `echomap/node1/status` | versão, tempo ligado, memória, energia (`pwr`: `active`/`idle`), limiares em uso (`impG`, `hyst`), calibrando (`cal`), sinal, IP, rede, canal, servidor, MQTT conectado (`mq`), fila de alertas (a cada 5 s, e na hora quando a energia muda) |
 | `echomap/node1/pong` | resposta ao ping do servidor |
 | `echomap/node1/calib` | progresso e resultado da calibração assistida |
